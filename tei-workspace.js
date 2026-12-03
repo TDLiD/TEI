@@ -11,7 +11,7 @@
 (function () {
   'use strict';
   if (window.__TEI_WS__) return;
-  window.__TEI_WS__ = { version: '1.0' };
+  window.__TEI_WS__ = { version: '1.0.1' };
 
   var d = document, w = window;
   var reduceMotion = w.matchMedia && w.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -44,6 +44,30 @@
   }
   function pad(n) { return (n < 10 ? '0' : '') + n; }
 
+  /* ---------- stylesheet guard ----------
+     CSS 로드가 실패/지연(캐시된 404, 배포 직후 등)되면 바·버튼이 스타일 없이
+     텍스트로 노출되던 문제 방지: CSS 적용이 확인될 때까지 숨기고, 늦으면 재요청 */
+  var CSS_V = '1.0.1', uiEls = [];
+  function cssOk() { try { return getComputedStyle(d.documentElement).getPropertyValue('--ws-loaded').trim() === '1'; } catch (e) { return false; } }
+  function hideUntilCss(e) { if (!cssOk()) { e.style.display = 'none'; uiEls.push(e); } return e; }
+  function revealUi() { uiEls.forEach(function (e) { e.style.display = ''; }); uiEls = []; }
+  function ensureCss() {
+    if (cssOk()) return revealUi();
+    var tries = 0, injected = false;
+    var t = setInterval(function () {
+      tries++;
+      if (cssOk()) { clearInterval(t); revealUi(); return; }
+      if (!injected && tries >= 5) {
+        injected = true;
+        var base = (d.querySelector('script[src*="tei-workspace.js"]') || {}).src || 'tei-workspace.js';
+        var l = d.createElement('link'); l.rel = 'stylesheet'; l.id = 'ws-css-retry';
+        l.href = base.replace(/tei-workspace\.js.*$/, 'tei-workspace.css') + '?v=' + CSS_V + '&r=' + Date.now();
+        d.head.appendChild(l);
+      }
+      if (tries > 60) clearInterval(t); // ~18s 후 포기 (UI는 숨긴 채 유지, 기존 기능은 영향 없음)
+    }, 300);
+  }
+
   /* ---------- page mode ---------- */
   var mode = 'standalone', frame = null, scroller = null;
   function detect() {
@@ -58,7 +82,7 @@
   /* ---------- toast ---------- */
   var toastBox;
   function toast(msg, kind, ms) {
-    if (!toastBox) { toastBox = el('div', 'ws-toasts'); toastBox.setAttribute('role', 'status'); toastBox.setAttribute('aria-live', 'polite'); d.body.appendChild(toastBox); }
+    if (!toastBox) { toastBox = hideUntilCss(el('div', 'ws-toasts')); toastBox.setAttribute('role', 'status'); toastBox.setAttribute('aria-live', 'polite'); d.body.appendChild(toastBox); }
     var t = el('div', 'ws-toast', msg); if (kind) t.dataset.kind = kind;
     toastBox.appendChild(t);
     setTimeout(function () { t.classList.add('ws-out'); setTimeout(function () { t.remove(); }, 320); }, ms || 2600);
@@ -68,7 +92,7 @@
   /* ---------- progress bar ---------- */
   var bar, barTimer, barVal = 0;
   function progressStart() {
-    if (!bar) { bar = el('div'); bar.id = 'ws-progress'; d.body.appendChild(bar); }
+    if (!bar) { bar = hideUntilCss(el('div')); bar.id = 'ws-progress'; d.body.appendChild(bar); }
     clearInterval(barTimer); barVal = .08;
     bar.classList.add('ws-on'); bar.style.transform = 'scaleX(' + barVal + ')';
     barTimer = setInterval(function () { barVal += (0.9 - barVal) * 0.12; bar.style.transform = 'scaleX(' + barVal.toFixed(3) + ')'; }, 180);
@@ -124,7 +148,7 @@
   function buildBar() {
     if (mode === 'standalone' || !frame) return;
     var host = frame.parentElement; if (!host) return;
-    var b = el('div', 'ws-bar');
+    var b = hideUntilCss(el('div', 'ws-bar'));
     b.setAttribute('role', 'toolbar'); b.setAttribute('aria-label', 'Workspace');
     b.innerHTML =
       '<div class="ws-crumb" title="맨 위로">' +
@@ -272,7 +296,7 @@
   function scrollEl() { return scroller || d.scrollingElement || d.documentElement; }
   function scrollTop() { var s = scrollEl(); try { s.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' }); } catch (e) { s.scrollTop = 0; } }
   function buildFab() {
-    fab = el('div', 'ws-fab');
+    fab = hideUntilCss(el('div', 'ws-fab'));
     fab.innerHTML =
       '<button type="button" class="ws-top" aria-label="맨 위로">⬆️</button>' +
       '<button type="button" class="ws-find" aria-label="메뉴·기능 검색">🔍' + (mode !== 'standalone' ? '<span class="ws-dot"></span>' : '') + '</button>';
@@ -293,7 +317,7 @@
         }
       });
     }, { passive: true });
-    if (mode === 'standalone' && !bar) { bar = el('div'); bar.id = 'ws-progress'; d.body.appendChild(bar); }
+    if (mode === 'standalone' && !bar) { bar = hideUntilCss(el('div')); bar.id = 'ws-progress'; d.body.appendChild(bar); }
   }
 
   /* ---------- fullscreen / font scale ---------- */
@@ -415,6 +439,7 @@
     setTimeout(function () { try { x.a.run(); } catch (e) { console.error('[TEI-WS] action failed', e); } }, 30);
   }
   function openPalette() {
+    if (!cssOk()) return;
     if (!pal) buildPalette();
     if (navItems.length === 0) buildNav();
     lastFocus = d.activeElement;
@@ -451,6 +476,7 @@
   /* ---------- boot ---------- */
   function boot() {
     detect();
+    if (mode === 'staff' && frame && frame.classList.contains('animate-fadeIn')) frame.style.animationFillMode = 'backwards'; // fixed 모달 위치 버그 수정
     loadFonts();
     applyScale(curScale());
     buildNav();
@@ -465,6 +491,7 @@
     }
     afterContent();
     d.addEventListener('keydown', onKey);
+    ensureCss();
   }
   if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', boot); else boot();
 })();

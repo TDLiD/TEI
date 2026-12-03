@@ -1,5 +1,5 @@
 /* =====================================================================
-   TEI WORKSPACE LAYER  v1.0  (2026-12-03)
+   TEI WORKSPACE LAYER  v1.0.1  (2026-12-03)
    - 기존 페이지 로직/테마를 건드리지 않는 "덧입힘" 디자인 시스템
    - 대부분 :where() 로 특이도 0 → 각 페이지 고유 스타일이 항상 우선
    - 요일 테마 변수(--da / --day-accent)를 자동으로 따라감
@@ -7,6 +7,7 @@
    ===================================================================== */
 
 :root {
+  --ws-loaded: 1;
   --ws-accent: var(--da, var(--day-accent, #3b82f6));
   --ws-accent2: var(--da2, var(--day-accent2, #1d4ed8));
   --ws-accent3: var(--da3, var(--day-accent3, #60a5fa));
@@ -269,6 +270,14 @@ body.ws-standalone .ws-fab { display: flex; bottom: calc(18px + env(safe-area-in
 @keyframes wsToastOut { to { opacity: 0; transform: translateY(-8px) scale(.97); } }
 
 /* ---------- 10. Shell layout refinements ---------- */
+/* FIX: staff.html #contentFrame.animate-fadeIn 의 fill-mode 'both' 가 transform 을 남겨
+   프래그먼트 안의 position:fixed 모달(사진 뷰어 등)이 화면이 아닌 콘텐츠 영역 기준으로
+   배치되던 문제 → 애니메이션 종료 후 transform 해제 */
+body.ws-staff #contentFrame.animate-fadeIn { animation-fill-mode: backwards !important; }
+/* 모달이 열려 있는 동안에는 콘텐츠 영역을 사이드바(z 1000) 위로 올려
+   모달·좌우 버튼이 사이드바에 가려지지 않게 함 (닫히면 원래대로) */
+body.ws-staff main:has(.modal.active, .fixed.inset-0:not(.hidden)),
+body.ws-admin #mainArea:has(.modal.active, .fixed.inset-0:not(.hidden)) { z-index: 3000 !important; }
 /* Admin – tablet: give content more room */
 @media (min-width: 768px) and (max-width: 1023px) {
   body.ws-admin #mainArea { padding: 1.1rem 1.1rem 1.5rem !important; }
