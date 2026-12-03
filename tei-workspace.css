@@ -1,0 +1,314 @@
+/* =====================================================================
+   TEI WORKSPACE LAYER  v1.0  (2026-12-03)
+   - 기존 페이지 로직/테마를 건드리지 않는 "덧입힘" 디자인 시스템
+   - 대부분 :where() 로 특이도 0 → 각 페이지 고유 스타일이 항상 우선
+   - 요일 테마 변수(--da / --day-accent)를 자동으로 따라감
+   - 애니메이션은 transform/opacity 전용, prefers-reduced-motion 존중
+   ===================================================================== */
+
+:root {
+  --ws-accent: var(--da, var(--day-accent, #3b82f6));
+  --ws-accent2: var(--da2, var(--day-accent2, #1d4ed8));
+  --ws-accent3: var(--da3, var(--day-accent3, #60a5fa));
+  --ws-glass: rgba(10, 16, 32, .62);
+  --ws-glass-strong: rgba(8, 12, 26, .86);
+  --ws-line: rgba(148, 163, 184, .16);
+  --ws-line-strong: rgba(148, 163, 184, .28);
+  --ws-text: #e2e8f0;
+  --ws-dim: #94a3b8;
+  --ws-ok: #22c55e;
+  --ws-warn: #f59e0b;
+  --ws-bad: #ef4444;
+  --ws-radius: 16px;
+  --ws-ease: cubic-bezier(.22, 1, .36, 1);
+  --ws-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --ws-display: "Space Grotesk", "Pretendard Variable", "Pretendard", system-ui, sans-serif;
+}
+body { --ws-accent: var(--da, var(--day-accent, #3b82f6)); --ws-accent2: var(--da2, var(--day-accent2, #1d4ed8)); --ws-accent3: var(--da3, var(--day-accent3, #60a5fa)); }
+
+/* ---------- 1. Typography & rendering ---------- */
+:where(html) { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+:where(body) {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  font-synthesis-weight: none;
+}
+:where(p, li, .content-text) { text-wrap: pretty; }
+:where(h1, h2, h3) { text-wrap: balance; }
+:where(table, .tabular, time, [id*="time" i], [id*="clock" i], [class*="count" i], [class*="stat" i]) {
+  font-variant-numeric: tabular-nums;
+}
+:where(code, kbd, samp, pre) { font-family: var(--ws-mono); }
+::selection { background: color-mix(in srgb, var(--ws-accent) 45%, transparent); color: #fff; }
+
+/* ---------- 2. Touch / focus / interaction ---------- */
+:where(button, a, [role="button"], label, summary, select) {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+:where(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--ws-accent3);
+  outline-offset: 2px;
+  border-radius: 10px;
+}
+:where(input, select, textarea) { accent-color: var(--ws-accent); caret-color: var(--ws-accent3); }
+:where(#contentFrame, #adminContent) :where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea) {
+  transition: border-color .2s ease, box-shadow .2s ease, background-color .2s ease;
+}
+:where(#contentFrame, #adminContent) :where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea):focus {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ws-accent) 28%, transparent);
+}
+:where(#contentFrame, #adminContent) :where(button:not(:disabled)):active { transform: scale(.975); }
+:where(button:disabled, [aria-disabled="true"]) { cursor: not-allowed; }
+
+/* ---------- 3. Scrollbars (thin, theme-aware) ---------- */
+:where(#contentFrame, #adminContent, .ws-scroll-x, .ws-palette-list) {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--ws-accent) 55%, transparent) transparent;
+}
+.ws-scroll-x::-webkit-scrollbar, .ws-palette-list::-webkit-scrollbar { height: 8px; width: 8px; }
+.ws-scroll-x::-webkit-scrollbar-thumb, .ws-palette-list::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--ws-accent) 55%, transparent); border-radius: 99px;
+}
+.ws-scroll-x::-webkit-scrollbar-track { background: transparent; }
+
+/* ---------- 4. Responsive table wrapper (JS adds only when overflowing) ---------- */
+.ws-scroll-x {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+  max-width: 100%;
+  position: relative;
+  border-radius: 12px;
+  mask-image: linear-gradient(90deg, transparent 0, #000 14px, #000 calc(100% - 14px), transparent 100%);
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 14px, #000 calc(100% - 14px), transparent 100%);
+}
+.ws-scroll-x.ws-at-start { mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 18px), transparent 100%); -webkit-mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 18px), transparent 100%); }
+.ws-scroll-x.ws-at-end { mask-image: linear-gradient(90deg, transparent 0, #000 18px, #000 100%); -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 18px, #000 100%); }
+.ws-scroll-x.ws-at-start.ws-at-end { mask-image: none; -webkit-mask-image: none; }
+
+/* ---------- 5. Top progress bar ---------- */
+#ws-progress {
+  position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 2147483000;
+  pointer-events: none; transform-origin: 0 50%; transform: scaleX(0); opacity: 0;
+  background: linear-gradient(90deg, var(--ws-accent2), var(--ws-accent), var(--ws-accent3));
+  box-shadow: 0 0 12px var(--ws-accent), 0 0 4px var(--ws-accent3);
+  transition: transform .45s var(--ws-ease), opacity .3s ease;
+}
+#ws-progress.ws-on { opacity: 1; }
+
+/* ---------- 6. Workspace command bar (desktop / tablet) ---------- */
+.ws-bar {
+  position: sticky; top: 10px; z-index: 30;
+  display: flex; align-items: center; gap: 12px;
+  margin: 0 0 18px; padding: 10px 12px 10px 16px;
+  border: 1px solid var(--ws-line);
+  border-radius: 18px;
+  background:
+    linear-gradient(180deg, rgba(255,255,255,.05), rgba(255,255,255,0)) padding-box,
+    var(--ws-glass);
+  backdrop-filter: blur(18px) saturate(1.4);
+  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+  box-shadow: 0 10px 30px -12px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.06);
+  color: var(--ws-text);
+  font-size: 13px;
+  isolation: isolate;
+}
+.ws-bar::before {
+  content: ""; position: absolute; inset: -1px; border-radius: inherit; padding: 1px; z-index: -1;
+  background: linear-gradient(120deg, color-mix(in srgb, var(--ws-accent) 70%, transparent), transparent 35%, transparent 65%, color-mix(in srgb, var(--ws-accent3) 60%, transparent));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor; mask-composite: exclude;
+  pointer-events: none; opacity: .75;
+}
+.ws-crumb { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1 1 auto; cursor: pointer; user-select: none; }
+.ws-crumb-ico {
+  display: grid; place-items: center; width: 34px; height: 34px; border-radius: 11px; flex: none; font-size: 16px;
+  background: linear-gradient(145deg, color-mix(in srgb, var(--ws-accent) 38%, transparent), color-mix(in srgb, var(--ws-accent2) 18%, transparent));
+  border: 1px solid color-mix(in srgb, var(--ws-accent) 45%, transparent);
+  box-shadow: 0 6px 16px -6px var(--ws-accent), inset 0 1px 0 rgba(255,255,255,.18);
+}
+.ws-crumb-txt { display: flex; flex-direction: column; min-width: 0; line-height: 1.15; }
+.ws-crumb-path { font: 600 10px/1.2 var(--ws-display); letter-spacing: .16em; text-transform: uppercase; color: var(--ws-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ws-crumb-path b { color: var(--ws-accent3); font-weight: 700; }
+.ws-crumb-title { font: 800 16px/1.25 var(--ws-display); letter-spacing: -.01em; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.ws-search {
+  display: flex; align-items: center; gap: 10px; flex: 0 1 340px; min-width: 160px;
+  height: 38px; padding: 0 8px 0 12px; border-radius: 12px;
+  border: 1px solid var(--ws-line-strong);
+  background: rgba(2, 6, 23, .55); color: var(--ws-dim);
+  cursor: text; transition: border-color .2s, box-shadow .2s, background .2s;
+  font: 500 13px/1 "Pretendard Variable", "Pretendard", system-ui, sans-serif;
+}
+.ws-search:hover { border-color: color-mix(in srgb, var(--ws-accent) 60%, transparent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ws-accent) 16%, transparent); }
+.ws-search span:nth-child(2) { flex: 1; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ws-kbd {
+  font: 600 10.5px/1 var(--ws-mono); color: #cbd5e1; padding: 4px 6px; border-radius: 6px;
+  border: 1px solid var(--ws-line-strong); background: rgba(255,255,255,.04);
+  box-shadow: inset 0 -1px 0 rgba(255,255,255,.08);
+}
+.ws-meta { display: flex; align-items: center; gap: 8px; flex: none; }
+.ws-chip {
+  display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 11px; border-radius: 10px;
+  border: 1px solid var(--ws-line); background: rgba(255,255,255,.03);
+  font: 600 11.5px/1 var(--ws-mono); color: #cbd5e1; white-space: nowrap;
+}
+.ws-chip small { font: 700 9px/1 var(--ws-display); letter-spacing: .14em; color: var(--ws-dim); }
+.ws-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ws-dim); flex: none; position: relative; }
+.ws-dot::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; border: 2px solid currentColor; opacity: 0; color: inherit; }
+.ws-net[data-state="on"] .ws-dot { background: var(--ws-ok); color: var(--ws-ok); box-shadow: 0 0 10px var(--ws-ok); }
+.ws-net[data-state="on"] .ws-dot::after { animation: wsPing 2.4s var(--ws-ease) infinite; }
+.ws-net[data-state="off"] .ws-dot { background: var(--ws-bad); color: var(--ws-bad); box-shadow: 0 0 10px var(--ws-bad); }
+.ws-net[data-state="wait"] .ws-dot { background: var(--ws-warn); color: var(--ws-warn); }
+@keyframes wsPing { 0% { transform: scale(.6); opacity: .8; } 80%, 100% { transform: scale(1.8); opacity: 0; } }
+.ws-icon-btn {
+  display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; flex: none;
+  border: 1px solid var(--ws-line); background: rgba(255,255,255,.03); color: #cbd5e1; font-size: 15px; cursor: pointer;
+  transition: background .2s, border-color .2s, transform .2s var(--ws-ease);
+}
+.ws-icon-btn:hover { background: color-mix(in srgb, var(--ws-accent) 18%, transparent); border-color: color-mix(in srgb, var(--ws-accent) 50%, transparent); transform: translateY(-1px); }
+
+/* Tablet: compact bar */
+@media (max-width: 1279px) { .ws-date { display: none; } }
+@media (max-width: 1023px) { .ws-bar .ws-chip:not(.ws-net) { display: none; } .ws-crumb-path { display: none; } .ws-bar { gap: 8px; } }
+@media (max-width: 1100px) { .ws-search { flex-basis: 200px; } .ws-search span:nth-child(2) { display: none; } .ws-search { min-width: 0; flex: 0 0 auto; } }
+/* Staff shell: bar only ≥1024 (mobile header exists) / Admin shell: bar ≥768 */
+@media (max-width: 1023px) { body.ws-staff .ws-bar { display: none; } }
+@media (max-width: 767px)  { .ws-bar { display: none; } }
+
+/* ---------- 7. Mobile FAB cluster ---------- */
+.ws-fab {
+  position: fixed; left: 12px; bottom: calc(88px + env(safe-area-inset-bottom, 0px)); z-index: 2400;
+  display: none; flex-direction: column; gap: 8px;
+}
+.ws-fab button {
+  width: 42px; height: 42px; border-radius: 14px; display: grid; place-items: center; position: relative;
+  border: 1px solid color-mix(in srgb, var(--ws-accent) 45%, transparent);
+  background: var(--ws-glass-strong); color: #fff; font-size: 17px;
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 10px 24px -8px rgba(0,0,0,.7), 0 0 0 1px rgba(255,255,255,.04) inset;
+  transition: transform .25s var(--ws-ease), opacity .25s ease;
+}
+.ws-fab button:active { transform: scale(.92); }
+.ws-fab .ws-dot { position: absolute; top: 6px; right: 6px; width: 7px; height: 7px; }
+.ws-fab .ws-top { opacity: 0; transform: translateY(8px) scale(.9); pointer-events: none; }
+.ws-fab.ws-scrolled .ws-top { opacity: 1; transform: none; pointer-events: auto; }
+@media (max-width: 767px) { .ws-fab { display: flex; } }
+@media (min-width: 768px) and (max-width: 1023px) { body.ws-staff .ws-fab { display: flex; } }
+/* staff: dock + music player occupy the bottom → sit above them */
+@media (max-width: 1023px) { body.ws-staff .ws-fab { bottom: calc(172px + env(safe-area-inset-bottom, 0px)); } }
+body.ws-standalone .ws-fab { display: flex; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); left: auto; right: 16px; }
+
+/* ---------- 8. Command palette ---------- */
+.ws-palette-backdrop {
+  position: fixed; inset: 0; z-index: 2147482000; display: flex; justify-content: center; align-items: flex-start;
+  padding: min(14vh, 120px) 16px 16px;
+  background: rgba(2, 6, 23, .55);
+  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  opacity: 0; pointer-events: none; transition: opacity .18s ease;
+}
+.ws-palette-backdrop.ws-open { opacity: 1; pointer-events: auto; }
+.ws-palette {
+  width: min(640px, 100%); max-height: min(70vh, 560px); display: flex; flex-direction: column;
+  border-radius: 20px; overflow: hidden; color: var(--ws-text);
+  background: linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,0) 40%), var(--ws-glass-strong);
+  border: 1px solid color-mix(in srgb, var(--ws-accent) 40%, var(--ws-line));
+  box-shadow: 0 30px 80px -20px rgba(0,0,0,.85), 0 0 0 1px rgba(255,255,255,.04) inset, 0 0 60px -30px var(--ws-accent);
+  transform: translateY(-10px) scale(.98); transition: transform .25s var(--ws-ease);
+  font-family: "Pretendard Variable", "Pretendard", system-ui, sans-serif;
+}
+.ws-palette-backdrop.ws-open .ws-palette { transform: none; }
+.ws-palette-head { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--ws-line); }
+.ws-palette-head .ws-crumb-ico { width: 30px; height: 30px; font-size: 14px; border-radius: 9px; }
+.ws-palette-input {
+  flex: 1; min-width: 0; background: transparent; border: 0; outline: 0 !important; box-shadow: none !important;
+  color: #fff; font: 600 16px/1.3 "Pretendard Variable", "Pretendard", system-ui, sans-serif;
+}
+.ws-palette-input::placeholder { color: #64748b; }
+.ws-palette-list { overflow-y: auto; padding: 8px; overscroll-behavior: contain; }
+.ws-palette-group { font: 700 10px/1 var(--ws-display); letter-spacing: .18em; text-transform: uppercase; color: #64748b; padding: 12px 10px 6px; }
+.ws-palette-item {
+  display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 10px; border-radius: 12px;
+  border: 1px solid transparent; background: transparent; color: #e2e8f0; text-align: left; cursor: pointer;
+  font: 600 14px/1.3 "Pretendard Variable", "Pretendard", system-ui, sans-serif;
+}
+.ws-palette-item .ws-pi-ico { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 9px; background: rgba(255,255,255,.04); border: 1px solid var(--ws-line); flex: none; font-size: 15px; }
+.ws-palette-item .ws-pi-label { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ws-palette-item .ws-pi-sub { color: #64748b; font-size: 12px; font-weight: 500; margin-left: 6px; }
+.ws-palette-item mark { background: transparent; color: var(--ws-accent3); font-weight: 800; }
+.ws-palette-item[aria-selected="true"] {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--ws-accent) 24%, transparent), color-mix(in srgb, var(--ws-accent) 6%, transparent));
+  border-color: color-mix(in srgb, var(--ws-accent) 45%, transparent);
+}
+.ws-palette-item[aria-selected="true"] .ws-pi-ico { border-color: color-mix(in srgb, var(--ws-accent) 60%, transparent); background: color-mix(in srgb, var(--ws-accent) 22%, transparent); }
+.ws-palette-empty { padding: 28px; text-align: center; color: #64748b; font-size: 13px; }
+.ws-palette-foot { display: flex; gap: 14px; flex-wrap: wrap; padding: 10px 16px; border-top: 1px solid var(--ws-line); color: #64748b; font-size: 11.5px; }
+.ws-palette-foot span { display: inline-flex; align-items: center; gap: 6px; }
+@media (max-width: 640px) {
+  .ws-palette-backdrop { padding: 10px; align-items: flex-end; }
+  .ws-palette { max-height: 78vh; border-radius: 20px 20px 16px 16px; }
+  .ws-palette-foot { display: none; }
+  .ws-palette-item { padding: 12px 10px; }
+}
+
+/* ---------- 9. Toast ---------- */
+.ws-toasts { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); z-index: 2147482500; display: flex; flex-direction: column; gap: 8px; pointer-events: none; width: max-content; max-width: calc(100vw - 24px); }
+.ws-toast {
+  display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 12px;
+  background: var(--ws-glass-strong); color: #fff; font: 600 13px/1.3 "Pretendard Variable", "Pretendard", system-ui, sans-serif;
+  border: 1px solid var(--ws-line-strong); box-shadow: 0 16px 40px -14px rgba(0,0,0,.8);
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  animation: wsToastIn .35s var(--ws-ease) both;
+}
+.ws-toast.ws-out { animation: wsToastOut .3s ease both; }
+.ws-toast[data-kind="ok"] { border-color: color-mix(in srgb, var(--ws-ok) 55%, transparent); }
+.ws-toast[data-kind="bad"] { border-color: color-mix(in srgb, var(--ws-bad) 60%, transparent); }
+@keyframes wsToastIn { from { opacity: 0; transform: translateY(-10px) scale(.97); } to { opacity: 1; transform: none; } }
+@keyframes wsToastOut { to { opacity: 0; transform: translateY(-8px) scale(.97); } }
+
+/* ---------- 10. Shell layout refinements ---------- */
+/* Admin – tablet: give content more room */
+@media (min-width: 768px) and (max-width: 1023px) {
+  body.ws-admin #mainArea { padding: 1.1rem 1.1rem 1.5rem !important; }
+  body.ws-admin #mainAside { width: 15.5rem !important; }
+}
+@media (min-width: 1024px) and (max-width: 1279px) {
+  body.ws-admin #mainArea { padding: 1.5rem !important; }
+}
+/* Admin – phone: bottom nav labels readable, active state glow */
+@media (max-width: 767px) {
+  body.ws-admin .mobile-nav { backdrop-filter: blur(18px) saturate(1.4); -webkit-backdrop-filter: blur(18px) saturate(1.4); }
+  body.ws-admin .mobile-nav button { position: relative; transition: color .2s, transform .25s var(--ws-ease); }
+  body.ws-admin .mobile-nav button.mobile-tab-active { transform: translateY(-3px); }
+  body.ws-admin .mobile-nav button.mobile-tab-active::before {
+    content: ""; position: absolute; top: 4px; left: 50%; width: 18px; height: 3px; margin-left: -9px; border-radius: 3px;
+    background: var(--ws-accent); box-shadow: 0 0 10px var(--ws-accent);
+  }
+}
+/* Staff – tablet: content padding balance */
+@media (min-width: 768px) and (max-width: 1023px) {
+  body.ws-staff main { padding-left: 1.5rem !important; padding-right: 1.5rem !important; }
+}
+
+/* ---------- 11. Standalone pages ---------- */
+body.ws-standalone #ws-progress.ws-read { opacity: 1; transition: transform .08s linear; }
+/* user guide (A4 page) – fluid on small screens, untouched in print */
+@media screen and (max-width: 860px) {
+  body.ws-guide .page { width: auto !important; min-height: 0 !important; margin: 10px !important; padding: 20px 18px !important; border-radius: 14px; }
+  body.ws-guide table { display: block; overflow-x: auto; }
+}
+body.ws-guide .page { transition: box-shadow .3s ease; }
+@media screen and (min-width: 861px) { body.ws-guide .page:hover { box-shadow: 0 18px 50px -20px rgba(30, 64, 175, .35), 0 0 10px rgba(0,0,0,.08); } }
+body.ws-guide .ws-fab button { background: rgba(30, 64, 175, .92); border-color: rgba(255,255,255,.25); }
+
+/* ---------- 12. Motion / print safety ---------- */
+@media (prefers-reduced-motion: reduce) {
+  #ws-progress, .ws-palette, .ws-palette-backdrop, .ws-fab button, .ws-icon-btn { transition: none !important; }
+  .ws-toast, .ws-net .ws-dot::after { animation: none !important; }
+}
+@media print {
+  #ws-progress, .ws-bar, .ws-fab, .ws-palette-backdrop, .ws-toasts { display: none !important; }
+  .ws-scroll-x { overflow: visible !important; mask-image: none !important; -webkit-mask-image: none !important; }
+}
