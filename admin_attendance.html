@@ -1,21 +1,136 @@
-<div class="bg-slate-900/50 p-6 rounded-3xl border border-slate-800">
-    <div class="flex justify-between items-center mb-6">
+<style>
+    .calendar-wrapper { width: 100%; overflow-x: hidden; }
+    .calendar-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+
+    /* ── 공통: 주말 배경 & 오늘 하이라이트 ── */
+    .sunday-bg  { background-color: rgba(244, 63, 94, 0.05) !important; }
+    .saturday-bg{ background-color: rgba(59, 130, 246, 0.05) !important; }
+    .today-highlight {
+        border: 2px solid #3b82f6 !important;
+        background: linear-gradient(145deg, #1e293b 0%, #1e1b4b 100%) !important;
+    }
+
+    /* ── 공통: 토/일 열 너비 축소 ── */
+    .calendar-table col.weekend { width: 5%; }
+    .calendar-table col.weekday { width: calc((100% - 10%) / 5); }
+
+    /* ── 데스크톱 전용 ── */
+    @media (min-width: 769px) {
+        .calendar-table td {
+            height: 140px; vertical-align: top;
+            padding: 8px; border: 1px solid #1e293b; width: 14.28%;
+        }
+        .calendar-table td.sunday-bg,
+        .calendar-table td.saturday-bg { width: 5%; padding: 4px 2px; }
+        .calendar-table td.sunday-bg .text-lg,
+        .calendar-table td.saturday-bg .text-lg { font-size: 11px; }
+    }
+
+    /* ── 모바일 전용 ── */
+@media (max-width: 768px) {
+    /* table 구조 전체를 block으로 해제 */
+    .calendar-table,
+    .calendar-table thead,
+    .calendar-table tbody,
+    .calendar-table colgroup,
+    .calendar-table col,
+    .calendar-table tr,
+    .calendar-table td,
+    .calendar-table th { 
+        display: block !important; 
+        width: 100% !important;
+    }
+    .calendar-table thead { display: none !important; }
+    .calendar-table colgroup { display: none !important; }
+
+    #full_att_calendar_body {
+        display: flex !important; flex-direction: column;
+        gap: 14px; padding: 4px;
+    }
+    #full_att_calendar_body tr { display: contents !important; }
+    #full_att_calendar_body td {
+        display: block !important;
+        width: 100% !important;
+        height: auto !important;
+        border: none !important;
+        padding: 0 !important;
+        box-sizing: border-box;
+    }
+    #full_att_calendar_body td:empty { display: none !important; }
+
+        /* 모바일 카드: sunday/saturday 배경 재정의 */
+        .mobile-date-card.sunday-bg  { background: linear-gradient(145deg, #2d1a1e 0%, #1a0d10 100%) !important; border: 1px solid rgba(244,63,94,0.2) !important; }
+        .mobile-date-card.saturday-bg{ background: linear-gradient(145deg, #1a2035 0%, #0d1525 100%) !important; border: 1px solid rgba(59,130,246,0.2) !important; }
+        .mobile-date-card.today-highlight {
+            border: 2px solid #3b82f6 !important;
+            background: linear-gradient(145deg, #1e293b 0%, #1e1b4b 100%) !important;
+        }
+
+        .mobile-date-card {
+            background: linear-gradient(145deg, #1e293b 0%, #0f172a 100%);
+            border-radius: 24px; padding: 18px;
+            border: 1px solid rgba(51, 65, 85, 0.5);
+            box-shadow: 0 10px 15px -3px rgba(0,0,0,0.3);
+            position: relative; overflow: hidden;
+        }
+        .mobile-card-header {
+            display: flex; justify-content: space-between;
+            align-items: center; margin-bottom: 12px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+        }
+        .mobile-record-list { display: flex; flex-direction: column; gap: 8px; }
+        .attendance-record-item {
+            background: rgba(15,23,42,0.6) !important;
+            padding: 12px !important;
+            border-radius: 14px !important;
+            border: 1px solid rgba(255,255,255,0.05) !important;
+        }
+    }
+
+    .attendance-record-item {
+        font-size: clamp(8px, 0.8vw, 10px);
+        transition: all 0.2s ease; width: 100%;
+    }
+
+    input[type="time"]::-webkit-calendar-picker-indicator {
+        filter: invert(1); cursor: pointer;
+    }
+</style>
+
+<div class="bg-slate-900/50 p-4 md:p-6 rounded-[2.5rem] md:rounded-3xl border border-slate-800 shadow-2xl backdrop-blur-sm max-w-full overflow-hidden">
+    <div class="flex flex-col md:flex-row justify-between items-center gap-4 mb-6">
         <h2 class="text-xl font-black text-white flex items-center gap-2">
-            <span class="text-blue-500">■</span> STAFF ATTENDANCE (FULL)
+            <div class="w-1.5 h-6 bg-blue-500 rounded-full"></div>
+            STAFF ATTENDANCE <span class="text-slate-500 font-light text-sm uppercase tracking-widest ml-1 hidden md:inline">Management</span>
         </h2>
-        <div id="full_att_month" class="text-lg font-bold text-blue-400 italic uppercase"></div>
-        <div class="flex bg-slate-800 rounded-lg p-1">
-            <button onclick="changeFullMonth(-1)" class="px-3 py-1 text-slate-400 text-xs font-black">PREV</button>
-            <button onclick="goTodayFull()" class="px-3 py-1 text-blue-400 text-xs font-black mx-1">TODAY</button>
-            <button onclick="changeFullMonth(1)" class="px-3 py-1 text-slate-400 text-xs font-black">NEXT</button>
+        <div class="flex items-center gap-3 bg-slate-800/50 p-1.5 rounded-2xl border border-slate-700/50 w-full md:w-auto justify-between">
+            <div class="flex items-center gap-1">
+                <button onclick="changeFullMonth(-1)" class="p-2 hover:bg-slate-700 rounded-xl transition-all active:scale-90 text-slate-400">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M15 19l-7-7 7-7" /></svg>
+                </button>
+                <div id="full_att_month" class="text-xs md:text-sm font-black text-white min-w-[100px] md:min-w-[140px] text-center uppercase tracking-widest italic"></div>
+                <button onclick="changeFullMonth(1)" class="p-2 hover:bg-slate-700 rounded-xl transition-all active:scale-90 text-slate-400">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M9 5l7 7-7 7" /></svg>
+                </button>
+            </div>
+            <button onclick="goTodayFull()" class="px-4 py-2 bg-blue-600/20 text-blue-400 text-[10px] font-black rounded-xl hover:bg-blue-600 hover:text-white transition-all uppercase tracking-widest border border-blue-500/20">Today</button>
         </div>
     </div>
-    <div class="overflow-x-auto">
-        <table class="calendar-table w-full min-w-[800px] table-fixed">
-            <thead>
-                <tr class="text-slate-500 text-[10px] uppercase">
-                    <th class="py-2">Sun</th><th class="py-2">Mon</th><th class="py-2">Tue</th>
-                    <th class="py-2">Wed</th><th class="py-2">Thu</th><th class="py-2">Fri</th><th class="py-2">Sat</th>
+    <div class="calendar-wrapper">
+<table class="calendar-table">
+    <colgroup>
+        <col class="weekend">
+        <col class="weekday">
+        <col class="weekday">
+        <col class="weekday">
+        <col class="weekday">
+        <col class="weekday">
+        <col class="weekend">
+    </colgroup>
+    <thead>
+        <tr class="text-slate-500 text-[10px] uppercase tracking-[0.2em] font-black">
+<th class="py-4 text-sunday">Sun</th>  <th class="py-4">Mon</th>  <th class="py-4">Tue</th>  <th class="py-4">Wed</th>  <th class="py-4">Thu</th>  <th class="py-4">Fri</th>       <th class="py-4 text-saturday">Sat</th>
                 </tr>
             </thead>
             <tbody id="full_att_calendar_body"></tbody>
@@ -24,17 +139,61 @@
 </div>
 
 <script>
-    (function() {
+    (function () {
         const db = firebase.database();
-        let viewDate = new Date();
+       let viewDate = new Date();
 
-        // --- [추가] 출퇴근 수정 모달 오픈 함수 ---
-        window.openEditAttendance = function(name, date, infoEncoded) {
+function ensureModal() {
+    if (!document.getElementById('attEditModal')) {
+        const modalHtml = `
+            <div id="attEditModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.85); z-index:9999; align-items:center; justify-content:center; padding:16px; backdrop-filter:blur(4px);">
+                <div style="background:#0f172a; border:1px solid #1e293b; border-radius:24px; padding:28px; width:100%; max-width:420px; max-height:90vh; overflow-y:auto;">
+                    <div id="attEditModalTitle" style="margin-bottom:20px;"></div>
+                    <div id="attEditModalBody"></div>
+                </div>
+            </div>`;
+        document.body.insertAdjacentHTML('beforeend', modalHtml);
+        document.getElementById('attEditModal').addEventListener('click', function(e) {
+            if (e.target === this) window.closeAttEditModal();
+        });
+    }
+
+    window.openAttEditModal = function(titleHtml, bodyHtml) {
+        const modal   = document.getElementById('attEditModal');
+        const titleEl = document.getElementById('attEditModalTitle');
+        const bodyEl  = document.getElementById('attEditModalBody');
+        if (!modal || !titleEl || !bodyEl) return;
+        titleEl.innerHTML = titleHtml;
+        bodyEl.innerHTML  = bodyHtml;
+        modal.style.display = 'flex';
+    };
+
+    window.closeAttEditModal = function() {
+        const modal = document.getElementById('attEditModal');
+        if (modal) modal.style.display = 'none';
+    };
+}
+ensureModal();
+
+        const normalizeTime = (timeStr) => {
+            if (!timeStr) return "";
+            const match = timeStr.match(/(\d{1,2}):(\d{1,2})/);
+            if (match) {
+                return `${match[1].padStart(2, '0')}:${match[2].padStart(2, '0')}`;
+            }
+            return "";
+        };
+
+        const formatTimeShort = (timeStr) => {
+            if (!timeStr) return "";
+            return timeStr.replace(/(\d{1,2}:\d{1,2}):\d{1,2}/, '$1');
+        };
+
+        window.openEditAttendance = function (name, date, infoEncoded) {
             const info = JSON.parse(decodeURIComponent(infoEncoded));
             const isSpecial = typeof info === 'string';
-            
-            const currentAttend = isSpecial ? "" : (info.attend || "");
-            const currentLeave = isSpecial ? "" : (info.leave || "");
+            const currentAttend = isSpecial ? "" : normalizeTime(info.attend || "");
+            const currentLeave = isSpecial ? "" : normalizeTime(info.leave || "");
             const currentSpecial = isSpecial ? info : "";
 
             const titleHtml = `
@@ -46,20 +205,24 @@
             const bodyHtml = `
                 <div class="space-y-4">
                     <div>
-                        <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Standard Status</label>
-                        <div class="grid grid-cols-2 gap-2">
-                            <input type="text" id="editAttend" placeholder="ATT(8:00)" value="${currentAttend}" 
-                                   class="bg-slate-800 text-white text-xs p-3 rounded-xl border border-slate-700 outline-none focus:border-emerald-500">
-                            <input type="text" id="editLeave" placeholder="17:00:00" value="${currentLeave}" 
-                                   class="bg-slate-800 text-white text-xs p-3 rounded-xl border border-slate-700 outline-none focus:border-blue-500">
+                        <label class="block text-[10px] font-bold text-slate-500 uppercase mb-2 ml-1">Standard Status</label>
+                        <div class="grid grid-cols-2 gap-3">
+                            <div class="space-y-1">
+                                <span class="text-[9px] text-slate-600 font-bold ml-1 uppercase">In</span>
+                                <input type="time" id="editAttend" value="${currentAttend}" class="w-full bg-slate-800 text-white text-sm p-4 rounded-2xl border border-slate-700 outline-none focus:ring-2 focus:ring-emerald-500/50">
+                            </div>
+                            <div class="space-y-1">
+                                <span class="text-[9px] text-slate-600 font-bold ml-1 uppercase">Out</span>
+                                <input type="time" id="editLeave" value="${currentLeave}" class="w-full bg-slate-800 text-white text-sm p-4 rounded-2xl border border-slate-700 outline-none focus:ring-2 focus:ring-blue-500/50">
+                            </div>
                         </div>
                     </div>
-                    <div class="relative py-2">
+                    <div class="relative py-4">
                         <div class="absolute inset-0 flex items-center"><span class="w-full border-t border-slate-800"></span></div>
-                        <div class="relative flex justify-center text-[10px] uppercase font-bold text-slate-600"><span class="bg-slate-900 px-2">OR Special Status</span></div>
+                        <div class="relative flex justify-center text-[10px] uppercase font-black text-slate-600"><span class="bg-slate-900 px-4">OR Special Status</span></div>
                     </div>
                     <div>
-                        <select id="editSpecial" class="w-full bg-slate-800 text-white text-xs p-3 rounded-xl border border-slate-700 outline-none focus:border-amber-500 cursor-pointer">
+                        <select id="editSpecial" class="w-full bg-slate-800 text-white text-sm p-4 rounded-2xl border border-slate-700 outline-none focus:ring-2 focus:ring-amber-500/50 cursor-pointer appearance-none">
                             <option value="" ${currentSpecial === "" ? "selected" : ""}>--- NO SPECIAL STATUS ---</option>
                             <option value="WO" ${currentSpecial === "WO" ? "selected" : ""}>WO (Work Out)</option>
                             <option value="PEL" ${currentSpecial === "PEL" ? "selected" : ""}>PEL (Personal Leave)</option>
@@ -68,111 +231,274 @@
                             <option value="OFF" ${currentSpecial === "OFF" ? "selected" : ""}>OFF (Day Off)</option>
                         </select>
                     </div>
-                    <div class="flex gap-2 pt-2">
-                        <button onclick="window.saveAttendanceEdit('${name}', '${date}')" class="flex-1 bg-blue-600 hover:bg-blue-500 text-white font-black py-3 rounded-xl text-xs transition-all active:scale-95">SAVE CHANGES</button>
-                        <button onclick="window.deleteAttendance('${name}', '${date}')" class="bg-rose-600/20 text-rose-500 font-black px-4 rounded-xl text-[10px] hover:bg-rose-600 hover:text-white transition-all">DELETE</button>
+                    <div class="flex flex-col gap-2 pt-4">
+                        <button onclick="window.saveAttendanceEdit('${name}', '${date}')" class="w-full bg-blue-600 hover:bg-blue-500 text-white font-black py-4 rounded-2xl text-sm transition-all active:scale-95 shadow-lg shadow-blue-900/20 uppercase tracking-widest">Save Changes</button>
+                        <div class="grid grid-cols-2 gap-2">
+                            <button onclick="window.deleteAttendance('${name}', '${date}')" class="text-rose-500 font-bold py-3 rounded-xl text-xs hover:bg-rose-500/10 transition-all uppercase tracking-widest">Delete</button>
+                            <button onclick="window.closeAttEditModal()" class="text-slate-500 font-bold py-3 rounded-xl text-xs hover:bg-slate-800 transition-all uppercase tracking-widest">Cancel</button>
+                        </div>
                     </div>
                 </div>`;
 
-            if(window.openAdminCustomModal) {
-                window.openAdminCustomModal(titleHtml, bodyHtml);
+if (window.openAttEditModal) window.openAttEditModal(titleHtml, bodyHtml);
+else alert("Modal function not found.");
+        };
+
+window.saveAttendanceEdit = function (name, date) {
+    const attendVal = document.getElementById('editAttend').value.trim();
+    const leaveVal = document.getElementById('editLeave').value.trim();
+    const special = document.getElementById('editSpecial').value;
+
+    if (!confirm(`Update record for ${name} on ${date}?`)) return;
+
+    // 1. 특별 상태(휴가 등)가 선택된 경우 문자열 그대로 저장
+    if (special) {
+        db.ref(`attendance/${date}/${name}`).set(special).then(() => {
+if (window.closeAttEditModal) window.closeAttEditModal();
+        });
+        return;
+    }
+
+    // 2. 출석 시간 판단 (설정된 기준 시간 참조)
+    db.ref('settings/config/stdAttendance').once('value', snap => {
+        const standardTime = (snap.val() || "08:30").trim();
+        let finalAttend = attendVal;
+
+        if (attendVal) {
+            // 시간 비교를 위해 숫자로 변환 (예: "08:30" -> 830)
+            const toNum = (t) => {
+                const parts = t.split(':');
+                return parseInt(parts[0], 10) * 100 + parseInt(parts[1], 10);
+            };
+
+            const inputNum = toNum(attendVal);
+            const standardNum = toNum(standardTime);
+
+            // 지각 여부 판별 및 형식 강제
+            if (inputNum > standardNum) {
+                finalAttend = `LATE(${attendVal})`;
             } else {
-                alert("Modal function not found.");
+                finalAttend = `ATT(${attendVal})`;
             }
+        }
+
+        const updateData = {
+            attend: finalAttend,
+            leave: leaveVal
         };
 
-        // --- [추가] 데이터 저장 함수 ---
-        window.saveAttendanceEdit = function(name, date) {
-            const attend = document.getElementById('editAttend').value.trim();
-            const leave = document.getElementById('editLeave').value.trim();
-            const special = document.getElementById('editSpecial').value;
+        db.ref(`attendance/${date}/${name}`).set(updateData).then(() => {
+if (window.closeAttEditModal) window.closeAttEditModal();
+        });
+    });
+};
 
-            let updateData = special ? special : { attend: attend, leave: leave };
-
-            if(confirm(`Update record for ${name} on ${date}?`)) {
-                db.ref(`attendance/${date}/${name}`).set(updateData)
-                .then(() => {
-                    if(window.closeAdminCustomModal) window.closeAdminCustomModal();
+        window.deleteAttendance = function (name, date) {
+            if (confirm(`Delete ${name}'s record for ${date}?`)) {
+                db.ref(`attendance/${date}/${name}`).remove().then(() => {
+if (window.closeAttEditModal) window.closeAttEditModal();
                 });
             }
         };
 
-        // --- [추가] 데이터 삭제 함수 ---
-        window.deleteAttendance = function(name, date) {
-            if(confirm(`Delete ${name}'s record for ${date}?`)) {
-                db.ref(`attendance/${date}/${name}`).remove()
-                .then(() => {
-                    if(window.closeAdminCustomModal) window.closeAdminCustomModal();
-                });
-            }
-        };
-
-        window.renderAttendanceFull = function() {
-            document.getElementById('full_att_month').innerText = viewDate.toLocaleString('en-US', {month:'long', year:'numeric'});
-            db.ref('attendance').on('value', snap => {
+window.renderAttendanceFull = function () {
+            const monthLabel = document.getElementById('full_att_month');
+            const tbody = document.getElementById('full_att_calendar_body');
+            if (!monthLabel || !tbody) { setTimeout(window.renderAttendanceFull, 100); return; }
+            
+            monthLabel.innerText = viewDate.toLocaleString('en-US', { month: 'long', year: 'numeric' });
+            const attRef = db.ref('attendance');
+            attRef.off();
+            attRef.on('value', snap => {
                 const data = snap.val() || {};
-                const tbody = document.getElementById('full_att_calendar_body');
-                tbody.innerHTML = '';
+                const currentTbody = document.getElementById('full_att_calendar_body');
+                if (!currentTbody) { attRef.off(); return; }
+                currentTbody.innerHTML = '';
                 
                 const year = viewDate.getFullYear(), month = viewDate.getMonth();
-                const firstDay = new Date(year, month, 1).getDay();
                 const lastDate = new Date(year, month + 1, 0).getDate();
-                const todayStr = new Date().toISOString().split('T')[0];
-                let dateNum = 1;
+                
+                // 오늘 날짜 정보
+                const now = new Date();
+                const todayStr = now.toISOString().split('T')[0];
+                const isCurrentMonth = (now.getFullYear() === year && now.getMonth() === month);
+                
+                const isMobile = window.innerWidth <= 768;
 
-                for (let i = 0; i < 6; i++) {
-                    let row = document.createElement('tr');
-                    for (let j = 0; j < 7; j++) {
-                        let cell = document.createElement('td');
-                        cell.className = "border border-slate-800 h-28 p-2 vertical-top align-top";
-                        if (i === 0 && j < firstDay || dateNum > lastDate) { 
-                            row.appendChild(cell); 
-                        } else {
-                            const dStr = `${year}-${String(month+1).padStart(2,'0')}-${String(dateNum).padStart(2,'0')}`;
-                            if(dStr === todayStr) cell.classList.add('today-highlight');
-                            
-                            let content = `<div class="text-[10px] font-bold mb-1 opacity-50">${dateNum}</div>`;
-                            
-                            Object.entries(data[dStr] || {}).forEach(([name, info]) => {
-                                let attHtml = '';
-                                const safeInfo = encodeURIComponent(JSON.stringify(info));
+if (isMobile) {
+    // 모바일: tbody 직접 div로 교체하여 table 구조 완전히 우회
+    const wrapper = document.createElement('div');
+    wrapper.style.cssText = 'display:flex;flex-direction:column;gap:14px;padding:4px;width:100%;';
+    let startDay = isCurrentMonth ? now.getDate() : lastDate;
+    for (let d = startDay; d >= 1; d--) {
+        const dateObj = new Date(year, month, d);
+        const dStr = `${year}-${String(month+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+        const isToday = dStr === todayStr;
+        const dayOfWeekIdx = dateObj.getDay();
+        const dayOfWeek = dateObj.toLocaleString('en-US', { weekday: 'long' });
+        let weekendClass = dayOfWeekIdx === 0 ? 'sunday-bg' : (dayOfWeekIdx === 6 ? 'saturday-bg' : '');
+        let dateColorClass = isToday ? 'text-blue-400' : (dayOfWeekIdx === 0 ? 'text-rose-500' : (dayOfWeekIdx === 6 ? 'text-blue-500' : 'text-white'));
+        
+        const card = document.createElement('div');
+        card.className = `mobile-date-card ${isToday ? 'today-highlight' : weekendClass}`;
 
-                                if (typeof info === 'string') {
-                                    attHtml = `<span class="text-amber-500 font-bold">${info}</span>`;
-                                } else {
-                                    const attend = info.attend || "";
-                                    const leave = info.leave || "";
-                                    const sClass = attend.includes("LATE") ? "text-rose-500" : (attend.includes("ATT") ? "text-emerald-500" : "text-slate-500");
-                                    
-                                    attHtml = `
-                                        <div class="flex flex-col items-end">
-                                            <span class="${sClass} font-bold text-right">☀️ ${attend}</span>
-                                            ${leave ? `<span class="text-slate-400 font-bold text-right">🌙 ${leave}</span>` : ''}
-                                        </div>`;
-                                }
+        const dayRecords = data[dStr] || {};
+        const recordEntries = Object.entries(dayRecords);
 
-                                // [수정됨] onclick 이벤트 추가 및 커서 스타일 변경
-                                content += `
-                                    <div onclick="window.openEditAttendance('${name}', '${dStr}', '${safeInfo}')" 
-                                         class="flex justify-between items-start text-[9px] mb-1 bg-slate-800/40 p-1.5 rounded border border-slate-700/30 gap-1 cursor-pointer hover:bg-slate-700 transition-all active:scale-95">
-                                        <span class="truncate w-10 text-slate-300 font-bold">${name}</span>
-                                        ${attHtml}
-                                    </div>`;
-                            });
+        let recordsHtml = '';
+        if (recordEntries.length > 0) {
+            recordEntries.forEach(([name, info]) => {
+                const safeInfo = encodeURIComponent(JSON.stringify(info));
+                let attHtml = '';
+                if (typeof info === 'string') {
+                    attHtml = `<span class="px-3 py-1 rounded-lg bg-amber-500/10 text-amber-500 font-black text-[10px] border border-amber-500/20">${info}</span>`;
+                } else {
+                    const displayAttend = formatTimeShort(info.attend || "");
+                    const displayLeave = formatTimeShort(info.leave || "");
+                    const sClass = (info.attend || "").includes("LATE") ? "text-rose-500" : "text-emerald-500";
+                    attHtml = `<div class="flex flex-col items-end gap-0.5"><span class="${sClass} font-black tracking-tighter">☀️ ${displayAttend}</span>${displayLeave ? `<span class="text-slate-400 font-black tracking-tighter">🌙 ${displayLeave}</span>` : ''}</div>`;
+                }
+                recordsHtml += `<div onclick="window.openEditAttendance('${name}','${dStr}','${safeInfo}')" class="attendance-record-item flex justify-between items-center p-2.5 rounded-xl bg-slate-800/40 border border-slate-700/30 cursor-pointer hover:bg-slate-700 hover:border-blue-500/50 transition-all active:scale-[0.98]"><span class="truncate font-black text-slate-200 text-[11px]" style="max-width:55%">${name}</span>${attHtml}</div>`;
+            });
+        } else {
+            recordsHtml = `<div class="text-[10px] text-slate-600 font-bold italic py-4 text-center bg-slate-900/50 rounded-xl border border-dashed border-slate-800">NO RECORDS</div>`;
+        }
 
-                            cell.innerHTML = content;
-                            row.appendChild(cell);
-                            dateNum++;
+        card.innerHTML = `
+            <div class="mobile-card-header">
+                <div class="flex items-baseline gap-2">
+                    <span class="text-lg font-black ${dateColorClass}">${d}</span>
+                    <span class="text-[10px] font-bold ${dayOfWeekIdx===0?'text-rose-500/70':(dayOfWeekIdx===6?'text-blue-500/70':'text-slate-500')} uppercase tracking-widest">${dayOfWeek}</span>
+                </div>
+                ${isToday ? '<span class="text-[8px] bg-blue-600 text-white px-2 py-0.5 rounded-full font-black tracking-tighter shadow-lg shadow-blue-500/40">TODAY</span>' : ''}
+            </div>
+            <div class="mobile-record-list">${recordsHtml}</div>`;
+        wrapper.appendChild(card);
+    }
+    // tbody 대신 wrapper div를 table 부모에 직접 삽입
+    const tableEl = currentTbody.closest('table');
+    if (tableEl && tableEl.parentNode) {
+        tableEl.parentNode.replaceChild(wrapper, tableEl);
+        // 월 변경 시 다시 table로 복원할 수 있도록 저장
+        wrapper.id = 'mobile-calendar-wrapper';
+    } else {
+        currentTbody.innerHTML = '';
+        currentTbody.appendChild(wrapper);
+    }
+}
+ else {
+                    // 데스크톱: 표준 그리드 (1일부터 표시)
+                    const firstDay = new Date(year, month, 1).getDay();
+                    let dateNum = 1;
+                    for (let i = 0; i < 6; i++) {
+                        let row = document.createElement('tr');
+                        for (let j = 0; j < 7; j++) {
+                            if (i === 0 && j < firstDay || dateNum > lastDate) {
+                                row.appendChild(document.createElement('td'));
+                            } else {
+                                createDateCell(dateNum, year, month, data, todayStr, false, row);
+                                dateNum++;
+                            }
                         }
+                        currentTbody.appendChild(row);
+                        if (dateNum > lastDate) break;
                     }
-                    tbody.appendChild(row);
-                    if (dateNum > lastDate) break;
                 }
             });
         };
 
-        window.changeFullMonth = (offset) => { viewDate.setMonth(viewDate.getMonth() + offset); renderAttendanceFull(); };
-        window.goTodayFull = () => { viewDate = new Date(); renderAttendanceFull(); };
-        renderAttendanceFull();
+        // Helper function to create the cell content to avoid duplication
+function createDateCell(dateNum, year, month, data, todayStr, isMobile, parentElement) {
+            const dateObj = new Date(year, month, dateNum);
+            const dStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(dateNum).padStart(2, '0')}`;
+            const isToday = dStr === todayStr;
+            const dayOfWeekIdx = dateObj.getDay(); // 0: 일요일, 6: 토요일
+            const dayOfWeek = dateObj.toLocaleString('en-US', { weekday: 'long' });
+            
+            let cell = document.createElement('td');
+            
+            // 주말 색상 결정
+            let weekendClass = "";
+            let dateColorClass = isToday ? 'text-blue-400' : 'text-white';
+            
+            if (dayOfWeekIdx === 0) {
+                weekendClass = "sunday-bg";
+                if (!isToday) dateColorClass = "text-rose-500";
+            } else if (dayOfWeekIdx === 6) {
+                weekendClass = "saturday-bg";
+                if (!isToday) dateColorClass = "text-blue-500";
+            }
+
+            // 클래스 할당
+            cell.className = isMobile 
+                ? `mobile-date-card ${isToday ? 'today-highlight' : weekendClass}` 
+                : `transition-all ${isToday ? 'today-highlight' : weekendClass}`;
+            
+            let content = `
+                <div class="${isMobile ? 'mobile-card-header' : 'flex justify-between items-center mb-3'}">
+                    <div class="flex items-baseline gap-2">
+                        <span class="text-lg font-black ${dateColorClass}">${dateNum}</span>
+                        ${isMobile ? `<span class="text-[10px] font-bold ${dayOfWeekIdx === 0 ? 'text-rose-500/70' : (dayOfWeekIdx === 6 ? 'text-blue-500/70' : 'text-slate-500')} uppercase tracking-widest">${dayOfWeek}</span>` : ''}
+                    </div>
+                    ${isToday ? '<span class="text-[8px] bg-blue-600 text-white px-2 py-0.5 rounded-full font-black tracking-tighter shadow-lg shadow-blue-500/40">TODAY</span>' : ''}
+                </div>`;
+            
+            const dayRecords = data[dStr] || {};
+            content += isMobile ? `<div class="mobile-record-list">` : `<div>`;
+            
+            const recordEntries = Object.entries(dayRecords);
+            if (recordEntries.length > 0) {
+                recordEntries.forEach(([name, info]) => {
+                    let attHtml = '';
+                    const safeInfo = encodeURIComponent(JSON.stringify(info));
+                    if (typeof info === 'string') { 
+                        attHtml = `<span class="px-3 py-1 rounded-lg bg-amber-500/10 text-amber-500 font-black text-[10px] border border-amber-500/20">${info}</span>`; 
+                    } else {
+                        const displayAttend = formatTimeShort(info.attend || "");
+                        const displayLeave = formatTimeShort(info.leave || "");
+                        const sClass = (info.attend || "").includes("LATE") ? "text-rose-500" : "text-emerald-500";
+                        attHtml = `<div class="flex flex-col items-end gap-0.5"><span class="${sClass} font-black tracking-tighter">☀️ ${displayAttend}</span>${displayLeave ? `<span class="text-slate-400 font-black tracking-tighter">🌙 ${displayLeave}</span>` : ''}</div>`;
+                    }
+                    content += `<div onclick="window.openEditAttendance('${name}', '${dStr}', '${safeInfo}')" class="attendance-record-item flex justify-between items-center p-2.5 rounded-xl bg-slate-800/40 border border-slate-700/30 cursor-pointer hover:bg-slate-700 hover:border-blue-500/50 transition-all active:scale-[0.98]"><span class="truncate font-black text-slate-200 text-[11px]" style="max-width: 55%">${name}</span>${attHtml}</div>`;
+                });
+            } else if (isMobile) {
+                content += `<div class="text-[10px] text-slate-600 font-bold italic py-4 text-center bg-slate-900/50 rounded-xl border border-dashed border-slate-800">NO RECORDS</div>`;
+            }
+            content += `</div>`;
+            cell.innerHTML = content;
+            parentElement.appendChild(cell);
+        }
+
+window.changeFullMonth = (offset) => {
+    viewDate.setMonth(viewDate.getMonth() + offset);
+    restoreTableIfNeeded();
+    window.renderAttendanceFull();
+};
+window.goTodayFull = () => {
+    viewDate = new Date();
+    restoreTableIfNeeded();
+    window.renderAttendanceFull();
+};  
+
+function restoreTableIfNeeded() {
+    const mobileWrapper = document.getElementById('mobile-calendar-wrapper');
+    if (mobileWrapper && mobileWrapper.parentNode) {
+        const table = document.querySelector('.calendar-table') || createFreshTable();
+        mobileWrapper.parentNode.replaceChild(table, mobileWrapper);
+    }
+}
+
+function createFreshTable() {
+    const t = document.createElement('table');
+    t.className = 'calendar-table';
+    t.innerHTML = `<colgroup><col class="weekend"><col class="weekday"><col class="weekday"><col class="weekday"><col class="weekday"><col class="weekday"><col class="weekend"></colgroup><tbody id="full_att_calendar_body"></tbody>`;
+    return t;
+}
+      
+        let resizeTimer;
+        window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(window.renderAttendanceFull, 250); });
+        
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', window.renderAttendanceFull);
+        else window.renderAttendanceFull();
     })();
 </script>

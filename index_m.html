@@ -1,0 +1,1425 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=0">
+    <title>Login - Daily Report System</title>
+
+    <script src="https://cdn.tailwindcss.com?hide-warnings=true"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.10.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.10.0/firebase-database-compat.js"></script>
+
+    <!--
+        Day theme fonts (aligned with staff_main.html's family):
+        MON -> Orbitron | TUE -> Noto Serif JP | WED -> Cormorant Garamond (italic)
+        THU -> DM Serif Display | FRI -> Bungee | SAT -> Inter | SUN -> DM Serif Display
+
+        Design language matches staff_main.html: one fixed photograph as the
+        whole background (grayscale + day-accent duotone wash), a looping
+        marquee signature line, and quiet editorial typography instead of
+        heavy glow/gradient chrome. All original functionality (mobile
+        redirect, Firebase auth, staff selector, password toggle, forgot
+        password, birthday popup, ghost overlay) is unchanged.
+    -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=Noto+Serif+JP:wght@300;700&family=Cormorant+Garamond:ital,wght@0,300;0,700;1,400&family=DM+Serif+Display&family=Bungee&family=Inter:wght@400;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.8/dist/web/static/pretendard.css" />
+    <link rel="icon" href="data:,">
+
+<script>
+    /* ── DEVICE / ENVIRONMENT DETECTION ──────────────────────────────
+       Mobile redirect to index_m.html is unchanged. */
+    (function(){
+        /* index_m.html is already the mobile endpoint.
+           Keep the same viewport/device class logic, but never redirect away
+           from this page. */
+        function applyDeviceClass(){
+            const isDesktop = window.matchMedia('(hover:hover) and (pointer:fine) and (min-width:1025px)').matches;
+            document.documentElement.classList.toggle('is-desktop', isDesktop);
+            document.documentElement.classList.toggle(
+                'is-mobile',
+                window.matchMedia('(max-width:1024px), (pointer:coarse)').matches
+            );
+        }
+        applyDeviceClass();
+        window.addEventListener('resize', applyDeviceClass, { passive: true });
+        window.addEventListener('orientationchange', applyDeviceClass, { passive: true });
+    })();
+</script>
+
+<style>
+/* ═══════════════════════════════════════════════════════════════
+   BASE RESET & LAYOUT
+═══════════════════════════════════════════════════════════════ */
+*, *::before, *::after {
+    box-sizing: border-box;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+}
+
+html, body { background: #05060d; height: 100%; }
+
+body {
+    margin: 0;
+    min-height: 100vh;
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    padding: clamp(1rem, 4vw, 2rem);
+    overflow-x: hidden;
+    color: var(--text, #f5f5f7);
+    font-family: var(--font-body, 'Pretendard', 'Inter', sans-serif);
+    transition: color 0.4s ease;
+    position: relative;
+    isolation: isolate;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    * { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}
+body.anim-paused #bg-photo,
+body.anim-paused .marquee-track,
+body.anim-paused .live-dot {
+    animation-play-state: paused !important;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   BACKGROUND — one photograph PER DAY OF WEEK (images/bg/bg1..7.jpg),
+   shown at its ORIGINAL size/aspect ratio — no crop, no upscale, no
+   zoom. object-fit:contain guarantees the browser never draws the
+   photo larger than its native resolution; any leftover space is
+   letterboxed with the base background colour. Only the accent
+   duotone wash on top still exists (flat colour, costs nothing,
+   never blurs) — the photo itself is fully static.
+═══════════════════════════════════════════════════════════════ */
+#bg-photo-wrap {
+    position: fixed; inset: 0; z-index: 0;
+    overflow: hidden; pointer-events: none;
+    background: #05060d; /* letterbox colour when the photo's aspect ratio doesn't match the screen */
+}
+#bg-photo {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    object-fit: contain;              /* never crops, never upscales past native resolution */
+    object-position: center center;
+    filter: grayscale(1) contrast(1.14) brightness(0.6);
+    /* no transform, no animation — the photo is shown exactly as-is */
+}
+#bg-wash { position: absolute; inset: 0; background: var(--accent, #6366f1); mix-blend-mode: color; opacity: 0.85; }
+#bg-shade {
+    position: absolute; inset: 0;
+    background:
+        linear-gradient(180deg, rgba(2,3,8,0.74) 0%, rgba(2,3,8,0.32) 32%, rgba(2,3,8,0.44) 62%, rgba(2,3,8,0.88) 100%),
+        radial-gradient(ellipse 90% 70% at 50% 50%, transparent 30%, rgba(0,0,0,0.55) 100%);
+}
+#bg-grain {
+    position: absolute; inset: 0; opacity: 0.05; mix-blend-mode: overlay;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* ── Signature scrolling marquee, same construction as staff_main.html ── */
+#marquee-layer {
+    position: fixed; left: 0; right: 0; top: 14%;
+    z-index: 1; overflow: hidden; pointer-events: none;
+    white-space: nowrap; mix-blend-mode: screen;
+}
+.marquee-track { display: inline-flex; animation: marqueeScroll var(--marquee-dur, 52s) linear infinite; will-change: transform; }
+.marquee-track span {
+    font-family: var(--font-heading, 'Inter', sans-serif);
+    font-weight: 900; font-size: clamp(2rem, 11vw, 5.2rem);
+    letter-spacing: 0.01em; color: transparent;
+    -webkit-text-stroke: 1px var(--accent, #6366f1);
+    opacity: 0.2; padding-right: clamp(2rem, 6vw, 4rem);
+    text-transform: uppercase;
+}
+@keyframes marqueeScroll { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+
+.page-wrapper {
+    width: 100%;
+    max-width: 440px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: clamp(1.5rem, 5vw, 2.25rem);
+    position: relative;
+    z-index: 10;
+}
+@media (min-width: 768px)  { .page-wrapper { max-width: 480px; } }
+@media (min-width: 1024px) { .page-wrapper { max-width: 500px; } body { padding: 2rem; } }
+@media (min-width: 1440px) { .page-wrapper { max-width: 520px; } }
+@media (max-width: 360px)  { .page-wrapper { gap: 1.1rem; } }
+
+/* ═══════════════════════════════════════════════════════════════
+   BRAND HEADER — editorial masthead, mirrors staff_main.html's
+   .brand-header (logo replaces the day-of-week wordmark here since
+   this screen has no signed-in identity yet).
+═══════════════════════════════════════════════════════════════ */
+.brand-header { text-align: center; animation: fadeSlideDown 0.6s cubic-bezier(0.22,1,0.36,1) both; }
+@keyframes fadeSlideDown { from { opacity: 0; transform: translateY(-14px); } to { opacity: 1; transform: translateY(0); } }
+
+.logo-img {
+    width: clamp(3rem, 9vw, 4rem); height: clamp(3rem, 9vw, 4rem);
+    object-fit: contain; border-radius: 1rem; display: block; margin: 0 auto clamp(0.85rem, 3vw, 1.15rem);
+    border: 1px solid rgba(255,255,255,0.14);
+}
+.day-badge {
+    font-size: clamp(0.56rem, 2vw, 0.66rem); font-weight: 700; letter-spacing: 0.24em;
+    text-transform: uppercase; color: var(--accent, #6366f1);
+    font-family: var(--font-heading, 'Inter', sans-serif);
+    display: inline-block; margin-bottom: clamp(0.6rem, 2.4vw, 0.9rem);
+}
+.page-title {
+    font-family: var(--font-heading, 'Inter', sans-serif);
+    font-weight: 900; letter-spacing: -0.01em; line-height: 1.06;
+    font-size: clamp(1.9rem, 8vw, 2.9rem);
+    color: #fdfdfd; text-transform: uppercase;
+    margin: 0 0 0.5rem;
+}
+.page-subtitle {
+    font-size: clamp(0.58rem, 2.1vw, 0.68rem); font-weight: 700;
+    letter-spacing: 0.3em; text-transform: uppercase;
+    color: rgba(255,255,255,0.42);
+    font-family: var(--font-ui, 'Pretendard', sans-serif);
+    margin: 0;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   LOGIN CARD — quiet glass panel over the photo. No glow blobs;
+   identity now lives in the accent hairline, the type, and the
+   duotone wash behind it.
+═══════════════════════════════════════════════════════════════ */
+.login-card {
+    width: 100%;
+    border-radius: 1.1rem;
+    padding: clamp(1.6rem, 5.5vw, 2.35rem);
+    position: relative;
+    background: linear-gradient(160deg, rgba(10,11,17,0.74) 0%, rgba(5,6,10,0.84) 100%);
+    border: 1px solid var(--accent-soft, rgba(255,255,255,0.14));
+    backdrop-filter: blur(20px) saturate(150%);
+    -webkit-backdrop-filter: blur(20px) saturate(150%);
+    box-shadow: 0 30px 80px rgba(0,0,0,0.55);
+    animation: cardUp 0.7s 0.08s cubic-bezier(0.22,1,0.36,1) both;
+}
+@keyframes cardUp { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: translateY(0); } }
+
+.welcome-heading {
+    font-family: var(--font-heading, 'Inter', sans-serif);
+    font-weight: 800; font-size: clamp(1.05rem, 3.6vw, 1.3rem);
+    color: var(--text); margin: 0 0 0.3rem;
+}
+.welcome-sub { font-size: clamp(0.74rem, 2.4vw, 0.84rem); color: rgba(255,255,255,0.4); margin: 0 0 clamp(1.4rem, 4.5vw, 2rem); }
+
+.field-wrap { margin-bottom: clamp(1.1rem, 3.4vw, 1.5rem); }
+.field-label {
+    display: block; font-size: clamp(0.58rem, 1.9vw, 0.66rem);
+    font-weight: 700; text-transform: uppercase; letter-spacing: 0.2em;
+    margin-bottom: 0.55rem;
+    font-family: var(--font-heading, 'Inter', sans-serif);
+    color: rgba(255,255,255,0.42);
+}
+
+/* underline-style fields — quiet, editorial, no filled boxes */
+.input-field, #selected-staff {
+    width: 100%;
+    padding: clamp(0.7rem, 2.4vw, 0.85rem) 0.15rem;
+    font-size: 16px; /* prevent iOS zoom */
+    background: transparent;
+    border: none;
+    border-bottom: 1.5px solid rgba(255,255,255,0.16);
+    border-radius: 0;
+    outline: none;
+    color: var(--text);
+    transition: border-color 0.25s ease;
+    display: block;
+}
+.input-field::placeholder { color: rgba(255,255,255,0.28); }
+.input-field:focus, #selected-staff:hover, #selected-staff.active { border-color: var(--accent) !important; }
+.input-field:focus-visible, #selected-staff:focus-visible, .login-btn:focus-visible, .eye-btn:focus-visible, .forgot-btn:focus-visible {
+    outline: 2px solid var(--accent); outline-offset: 2px;
+}
+
+.password-wrap { position: relative; }
+.eye-btn {
+    position: absolute; right: 0; bottom: 0.75rem;
+    background: none; border: none; cursor: pointer; padding: 0.25rem; line-height: 1;
+    color: rgba(255,255,255,0.4); transition: color 0.2s;
+}
+.eye-btn:hover { color: var(--accent); }
+
+.forgot-row { display: flex; justify-content: flex-end; margin-top: 0.6rem; }
+.forgot-btn {
+    background: none; border: none; cursor: pointer;
+    font-size: clamp(0.58rem, 1.9vw, 0.66rem); font-weight: 700;
+    text-transform: uppercase; letter-spacing: 0.14em; padding: 0.25rem 0;
+    color: rgba(255,255,255,0.4); transition: color 0.2s;
+}
+.forgot-btn:hover { color: var(--accent); }
+
+/* login button — bordered, fills with accent on hover; mirrors the
+   menu-link hover language on staff_main.html (colour + letter-spacing) */
+.login-btn {
+    width: 100%;
+    padding: clamp(0.9rem, 2.6vw, 1.05rem) 2rem;
+    cursor: pointer;
+    font-family: var(--font-heading, 'Inter', sans-serif);
+    font-size: clamp(0.72rem, 2.3vw, 0.85rem);
+    font-weight: 900; letter-spacing: 0.22em; text-transform: uppercase;
+    border-radius: 0.6rem;
+    background: transparent;
+    border: 1.5px solid var(--accent, #6366f1);
+    color: var(--accent, #6366f1);
+    transition: background 0.3s ease, color 0.3s ease, letter-spacing 0.3s ease;
+    margin-top: clamp(0.8rem, 2.6vw, 1.1rem);
+}
+.login-btn:hover { background: var(--accent, #6366f1); color: #08090d; letter-spacing: 0.26em; }
+.login-btn:active { transform: scale(0.98); }
+
+/* Staff selector dropdown */
+#staff-selector-container { position: relative; }
+#selected-staff { cursor: pointer; display: flex; align-items: center; justify-content: space-between; min-height: 2.6rem; }
+#staff-dropdown {
+    position: absolute; top: calc(100% + 0.5rem); left: 0; right: 0;
+    max-height: 0; overflow-y: auto; overflow-x: hidden;
+    border-radius: 0.85rem;
+    background: rgba(8,9,15,0.97);
+    border: 1px solid rgba(255,255,255,0.12);
+    box-shadow: 0 20px 50px rgba(0,0,0,0.6);
+    transition: max-height 0.3s cubic-bezier(0.34,1.56,0.64,1), opacity 0.25s ease;
+    opacity: 0; pointer-events: none; z-index: 10000;
+}
+#staff-dropdown.active { max-height: 240px; opacity: 1; pointer-events: auto; padding: 0.5rem; }
+#staff-dropdown::-webkit-scrollbar { width: 5px; }
+#staff-dropdown::-webkit-scrollbar-track { background: rgba(255,255,255,0.05); border-radius: 10px; }
+#staff-dropdown::-webkit-scrollbar-thumb { background: var(--accent); border-radius: 10px; }
+
+.staff-option {
+    padding: 0.8rem 0.85rem; cursor: pointer; border-radius: 0.6rem;
+    display: flex; align-items: center; gap: 0.75rem; margin-bottom: 0.2rem;
+    transition: background-color 0.15s ease;
+}
+.staff-option:hover { background: rgba(255,255,255,0.06); }
+.staff-option.selected { background: rgba(255,255,255,0.08); border-left: 2px solid var(--accent); }
+.staff-avatar {
+    width: 2.1rem; height: 2.1rem; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 700; font-size: 0.85rem; flex-shrink: 0;
+    background: var(--accent); color: #08090d;
+}
+.staff-name { flex: 1; font-weight: 600; font-size: 0.88rem; color: var(--text); }
+.staff-role-badge { font-size: 0.62rem; padding: 0.22rem 0.5rem; border-radius: 0.4rem; font-weight: 700; background: var(--accent-soft, rgba(255,255,255,0.1)); color: var(--accent); border: 1px solid var(--accent-soft, rgba(255,255,255,0.2)); }
+#selected-text { color: rgba(255,255,255,0.42); }
+#selected-staff .dropdown-arrow { color: var(--accent); transition: transform 0.3s ease; flex-shrink: 0; width: 1.05rem; height: 1.05rem; }
+#selected-staff .dropdown-arrow.rotated { transform: rotate(180deg); }
+
+/* ═══════════════════════════════════════════════════════════════
+   GHOST OVERLAY / BIRTHDAY POPUP (functionality unchanged, restyled
+   to the quieter editorial palette)
+═══════════════════════════════════════════════════════════════ */
+#ghost-overlay {
+    position: fixed; inset: 0; z-index: 9999;
+    display: flex; align-items: center; justify-content: center;
+    backdrop-filter: blur(8px) brightness(0.5);
+    pointer-events: none; animation: ghostFadeIn 0.3s ease forwards;
+}
+#ghost-overlay.hidden { display: none !important; }
+#ghost-image {
+    width: clamp(9rem, 28vw, 14rem); height: clamp(9rem, 28vw, 14rem);
+    object-fit: cover; border-radius: 50%;
+    animation: ghostPulse 2.2s cubic-bezier(0.34,1.56,0.64,1) forwards;
+}
+@keyframes ghostFadeIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes ghostPulse { 0% { opacity: 0; transform: scale(0.4) rotateY(-40deg); } 60% { opacity: 1; transform: scale(1.05) rotateY(10deg); } 100% { opacity: 1; transform: scale(1) rotateY(0deg); } }
+
+#birthday-popup { position: fixed; inset: 0; z-index: 10000; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,0.82); backdrop-filter: blur(6px); overflow: hidden; }
+#birthday-popup.hidden { display: none !important; }
+
+/* Confetti particles — lightweight DOM+CSS burst, no external libs */
+#confetti-layer { position: fixed; inset: 0; z-index: 10001; pointer-events: none; overflow: hidden; }
+.confetti-piece {
+    position: absolute; top: -5vh; will-change: transform, opacity;
+    animation-name: confettiFall; animation-timing-function: cubic-bezier(0.36,0.05,0.5,0.95); animation-fill-mode: forwards;
+    border-radius: 2px;
+}
+@keyframes confettiFall {
+    0%   { transform: translate3d(0,0,0) rotate(0deg); opacity: 1; }
+    85%  { opacity: 1; }
+    100% { transform: translate3d(var(--drift, 0px), 110vh, 0) rotate(var(--spin, 540deg)); opacity: 0; }
+}
+
+.birthday-inner {
+    width: 92%; max-width: 340px; padding: clamp(1.5rem, 5vw, 2rem);
+    border-radius: 1.25rem; text-align: center;
+    position: relative; z-index: 10002; overflow: hidden;
+    background: linear-gradient(160deg, rgba(12,13,20,0.96), rgba(6,7,11,0.98));
+    border: 1px solid var(--accent); color: var(--text);
+    box-shadow: 0 25px 60px rgba(0,0,0,0.6), 0 0 0 1px var(--accent-soft, rgba(255,255,255,0.1)) inset;
+    animation: birthdayPopIn 0.55s cubic-bezier(0.34,1.56,0.64,1) both;
+}
+@keyframes birthdayPopIn { from { opacity: 0; transform: scale(0.82) translateY(18px); } to { opacity: 1; transform: scale(1) translateY(0); } }
+
+.birthday-inner::before {
+    content: ''; position: absolute; inset: -40%;
+    background: radial-gradient(circle, var(--accent-soft, rgba(255,255,255,0.16)) 0%, transparent 65%);
+    opacity: 0.6; animation: birthdayGlowSpin 8s linear infinite; pointer-events: none; z-index: -1;
+}
+@keyframes birthdayGlowSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+.bday-cake-icon { font-size: 3rem; margin-bottom: 0.5rem; display: inline-block; animation: cakeBounce 1.6s ease-in-out infinite; }
+@keyframes cakeBounce { 0%,100% { transform: translateY(0) scale(1); } 50% { transform: translateY(-6px) scale(1.08); } }
+
+.bday-section-title {
+    font-size: clamp(1.05rem, 3.6vw, 1.3rem); font-weight: 800; color: var(--accent);
+    margin: 0 0 0.6rem; font-family: var(--font-heading, 'Inter', sans-serif); letter-spacing: 0.01em;
+}
+.bday-msg { font-size: 0.78rem; color: rgba(255,255,255,0.55); margin: -0.2rem 0 0.9rem; line-height: 1.5; }
+
+.bday-card {
+    padding: 0.75rem 0.9rem; background: rgba(255,255,255,0.05);
+    border: 1px solid var(--accent); border-radius: 0.85rem; margin-bottom: 0.55rem;
+    text-align: left; display: flex; align-items: center; gap: 0.7rem;
+    box-shadow: 0 0 18px var(--accent-soft, rgba(255,255,255,0.12));
+}
+.bday-card .bday-avatar {
+    width: 2.3rem; height: 2.3rem; border-radius: 50%; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    background: var(--accent); color: #08090d; font-weight: 800; font-size: 0.95rem;
+}
+.bday-card .bday-info { flex: 1; }
+.bday-card .bday-name { font-size: 0.8rem; font-weight: 700; }
+.bday-card .bday-date { font-size: 0.68rem; opacity: 0.6; }
+
+.bday-divider { border: none; border-top: 1px dashed var(--accent-soft, rgba(255,255,255,0.2)); margin: 1rem 0 0.85rem; }
+.bday-upcoming-title {
+    font-size: 0.62rem; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase;
+    color: rgba(255,255,255,0.42); margin: 0 0 0.6rem; text-align: left;
+}
+.bday-card.upcoming { border-color: var(--accent-soft, rgba(255,255,255,0.25)); box-shadow: none; opacity: 0.85; }
+.bday-card.upcoming .bday-day-tag {
+    font-size: 0.6rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase;
+    color: var(--accent); background: var(--accent-soft, rgba(255,255,255,0.12)); padding: 0.18rem 0.45rem; border-radius: 0.35rem;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   DAY ACCENT TOKENS — same seven hexes/typefaces as staff_main.html
+   so the whole suite reads as one family; only the accent colour +
+   type shifts, the photo and layout stay constant.
+═══════════════════════════════════════════════════════════════ */
+body.day-mon { --accent: #38bdf8; --accent-soft: rgba(56,189,248,0.22); --font-heading: 'Orbitron', sans-serif; --font-ui: 'Pretendard', sans-serif; --font-body: 'Pretendard', sans-serif; }
+body.day-tue { --accent: #d4b483; --accent-soft: rgba(212,180,131,0.22); --font-heading: 'Noto Serif JP', serif; --font-ui: 'Noto Serif JP', serif; --font-body: 'Noto Serif JP', serif; }
+body.day-wed { --accent: #c8a84b; --accent-soft: rgba(200,168,75,0.24); --font-heading: 'Cormorant Garamond', serif; --font-ui: 'Cormorant Garamond', serif; --font-body: 'Cormorant Garamond', serif; }
+body.day-thu { --accent: #6fbf5f; --accent-soft: rgba(111,191,95,0.22); --font-heading: 'DM Serif Display', serif; --font-ui: 'Pretendard', sans-serif; --font-body: 'Pretendard', sans-serif; }
+body.day-fri { --accent: #ff2fc0; --accent-soft: rgba(255,47,192,0.22); --font-heading: 'Bungee', cursive; --font-ui: 'Bungee', cursive; --font-body: 'Inter', sans-serif; }
+body.day-sat { --accent: #7db8ff; --accent-soft: rgba(125,184,255,0.22); --font-heading: 'Inter', sans-serif; --font-ui: 'Inter', sans-serif; --font-body: 'Inter', sans-serif; }
+body.day-sun { --accent: #f97316; --accent-soft: rgba(249,115,22,0.22); --font-heading: 'DM Serif Display', serif; --font-ui: 'Pretendard', sans-serif; --font-body: 'Pretendard', sans-serif; }
+
+body.day-wed .page-title, body.day-wed .welcome-heading { font-style: italic; }
+
+/* ═══════════════════════════════════════════════════════════════
+   RESPONSIVE
+═══════════════════════════════════════════════════════════════ */
+html.is-desktop .login-card { padding: clamp(2rem, 3vw, 2.6rem); }
+@media (max-width: 600px) {
+    .birthday-inner { max-width: 95vw; }
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   MOBILE EDITION
+   Same visual system as index.html:
+   - identical daily photo backgrounds
+   - identical duotone wash / shade / grain
+   - identical marquee
+   - identical typography and day accents
+   - same login / Firebase / popup behavior
+   Layout is tightened only for touch screens and small viewports.
+═══════════════════════════════════════════════════════════════ */
+html.is-mobile,
+html.is-mobile body {
+    width: 100%;
+    min-width: 0;
+}
+
+html.is-mobile body {
+    min-height: 100svh;
+    min-height: 100dvh;
+    height: auto;
+    padding:
+        max(0.75rem, env(safe-area-inset-top))
+        max(0.75rem, env(safe-area-inset-right))
+        max(0.75rem, env(safe-area-inset-bottom))
+        max(0.75rem, env(safe-area-inset-left));
+    justify-content: center;
+    overflow-x: hidden;
+    overflow-y: auto;
+    -webkit-tap-highlight-color: transparent;
+}
+
+html.is-mobile #bg-photo {
+    /* Preserve the PC page's no-crop/no-upscale rule.
+       On a phone, the photo is still centered and contained. */
+    object-fit: contain;
+    object-position: center center;
+}
+
+html.is-mobile #marquee-layer {
+    top: 10%;
+    opacity: 0.9;
+}
+
+html.is-mobile .marquee-track span {
+    font-size: clamp(1.55rem, 10vw, 3.1rem);
+    -webkit-text-stroke-width: 0.8px;
+    opacity: 0.17;
+    padding-right: 2.5rem;
+}
+
+html.is-mobile .page-wrapper {
+    width: min(100%, 430px);
+    max-width: 430px;
+    gap: clamp(1.15rem, 4.5vw, 1.75rem);
+    padding: 0;
+}
+
+html.is-mobile .brand-header {
+    width: 100%;
+    padding-inline: 0.35rem;
+}
+
+html.is-mobile .logo-img {
+    width: clamp(3rem, 16vw, 4rem);
+    height: clamp(3rem, 16vw, 4rem);
+    margin-bottom: clamp(0.65rem, 2.5vw, 0.9rem);
+    border-radius: 0.85rem;
+}
+
+html.is-mobile .day-badge {
+    font-size: clamp(0.52rem, 2.5vw, 0.64rem);
+    letter-spacing: 0.18em;
+    margin-bottom: 0.55rem;
+}
+
+html.is-mobile .page-title {
+    font-size: clamp(1.7rem, 8.5vw, 2.45rem);
+    line-height: 1.04;
+    margin-bottom: 0.4rem;
+    word-break: keep-all;
+}
+
+html.is-mobile .page-subtitle {
+    font-size: clamp(0.52rem, 2.2vw, 0.66rem);
+    letter-spacing: 0.22em;
+}
+
+html.is-mobile .login-card {
+    width: 100%;
+    padding: clamp(1.25rem, 6vw, 1.8rem);
+    border-radius: 1rem;
+    backdrop-filter: blur(18px) saturate(145%);
+    -webkit-backdrop-filter: blur(18px) saturate(145%);
+    box-shadow: 0 22px 60px rgba(0,0,0,0.52);
+}
+
+html.is-mobile .welcome-heading {
+    font-size: clamp(1rem, 4.8vw, 1.2rem);
+}
+
+html.is-mobile .welcome-sub {
+    font-size: clamp(0.72rem, 3.2vw, 0.82rem);
+    margin-bottom: 1.35rem;
+}
+
+html.is-mobile .field-wrap {
+    margin-bottom: 1.05rem;
+}
+
+html.is-mobile .field-label {
+    font-size: 0.57rem;
+    letter-spacing: 0.17em;
+    margin-bottom: 0.45rem;
+}
+
+html.is-mobile .input-field,
+html.is-mobile #selected-staff {
+    min-height: 3rem;
+    padding: 0.72rem 0.1rem;
+    font-size: 16px;
+}
+
+html.is-mobile #selected-staff {
+    padding-right: 0.1rem;
+}
+
+html.is-mobile .eye-btn {
+    right: -0.05rem;
+    bottom: 0.7rem;
+    min-width: 40px;
+    min-height: 40px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+html.is-mobile .forgot-row {
+    margin-top: 0.45rem;
+}
+
+html.is-mobile .forgot-btn {
+    min-height: 40px;
+    display: inline-flex;
+    align-items: center;
+    font-size: 0.59rem;
+}
+
+html.is-mobile .login-btn {
+    min-height: 3.15rem;
+    padding: 0.85rem 1rem;
+    margin-top: 0.75rem;
+    border-radius: 0.6rem;
+    font-size: clamp(0.68rem, 3vw, 0.8rem);
+    letter-spacing: 0.17em;
+}
+
+html.is-mobile #staff-dropdown {
+    top: calc(100% + 0.4rem);
+    max-height: min(42vh, 260px);
+    border-radius: 0.8rem;
+}
+
+html.is-mobile #staff-dropdown.active {
+    padding: 0.4rem;
+}
+
+html.is-mobile .staff-option {
+    min-height: 3.05rem;
+    padding: 0.72rem 0.7rem;
+    gap: 0.65rem;
+}
+
+html.is-mobile .staff-avatar {
+    width: 2rem;
+    height: 2rem;
+    font-size: 0.8rem;
+}
+
+html.is-mobile .staff-name {
+    font-size: 0.84rem;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+html.is-mobile .staff-role-badge {
+    font-size: 0.56rem;
+    padding: 0.2rem 0.4rem;
+    flex-shrink: 0;
+}
+
+html.is-mobile #ghost-image {
+    width: min(58vw, 13rem);
+    height: min(58vw, 13rem);
+}
+
+html.is-mobile .birthday-inner {
+    width: min(92vw, 330px);
+    max-width: 330px;
+    padding: 1.35rem 1.1rem;
+    border-radius: 1rem;
+}
+
+html.is-mobile #birthday-close-btn {
+    min-height: 44px;
+}
+
+@media (max-width: 380px) {
+    html.is-mobile body {
+        padding-top: max(0.55rem, env(safe-area-inset-top));
+        padding-bottom: max(0.55rem, env(safe-area-inset-bottom));
+    }
+
+    html.is-mobile .page-wrapper {
+        gap: 0.9rem;
+    }
+
+    html.is-mobile .login-card {
+        padding: 1.15rem 1rem;
+    }
+
+    html.is-mobile .logo-img {
+        width: 3rem;
+        height: 3rem;
+    }
+
+    html.is-mobile .page-title {
+        font-size: clamp(1.55rem, 8.5vw, 2rem);
+    }
+
+    html.is-mobile .welcome-sub {
+        margin-bottom: 1.15rem;
+    }
+
+    html.is-mobile .field-wrap {
+        margin-bottom: 0.85rem;
+    }
+
+    html.is-mobile .login-btn {
+        min-height: 2.95rem;
+    }
+}
+
+@media (max-height: 700px) and (max-width: 600px) {
+    html.is-mobile body {
+        justify-content: flex-start;
+        padding-top: max(0.55rem, env(safe-area-inset-top));
+    }
+
+    html.is-mobile .page-wrapper {
+        margin-block: 0.5rem;
+    }
+
+    html.is-mobile .marquee-track {
+        opacity: 0.65;
+    }
+
+    html.is-mobile .logo-img {
+        width: 2.75rem;
+        height: 2.75rem;
+        margin-bottom: 0.5rem;
+    }
+
+    html.is-mobile .login-card {
+        padding-top: 1rem;
+        padding-bottom: 1rem;
+    }
+}
+
+@media (orientation: landscape) and (max-width: 900px) {
+    html.is-mobile body {
+        justify-content: flex-start;
+    }
+
+    html.is-mobile .page-wrapper {
+        max-width: min(92vw, 560px);
+        margin-block: 0.5rem;
+    }
+
+    html.is-mobile .brand-header {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        grid-template-areas:
+            "logo badge"
+            "logo title"
+            "logo sub";
+        column-gap: 0.9rem;
+        align-items: center;
+        text-align: left;
+    }
+
+    html.is-mobile .logo-img {
+        grid-area: logo;
+        margin: 0;
+    }
+
+    html.is-mobile .day-badge {
+        grid-area: badge;
+        margin: 0;
+    }
+
+    html.is-mobile .page-title {
+        grid-area: title;
+        margin: 0;
+    }
+
+    html.is-mobile .page-subtitle {
+        grid-area: sub;
+    }
+}
+
+/* Disable hover-only visual jumps on touch devices while retaining
+   keyboard focus and active states. */
+@media (hover: none) {
+    html.is-mobile .login-btn:hover {
+        background: transparent;
+        color: var(--accent, #6366f1);
+        letter-spacing: 0.17em;
+    }
+
+    html.is-mobile .forgot-btn:hover,
+    html.is-mobile .eye-btn:hover {
+        color: rgba(255,255,255,0.4);
+    }
+}
+/* ── MUSIC PLAYER (mobile, bottom-center) ── */
+.player-container {
+    position: fixed;
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: max(0.8rem, env(safe-area-inset-bottom));
+    z-index: 9000;                       /* ghost-overlay(9999)·birthday(10000) 아래 */
+    width: max-content;
+    max-width: 94vw;
+    font-family: var(--font-ui, 'Pretendard', sans-serif);
+}
+.player-container .hidden { display: none !important; }
+
+.player-bar {
+    display: flex; align-items: center; gap: 0.6rem;
+    padding: 0.4rem 0.7rem;
+    background: rgba(12, 13, 20, 0.82);
+    border: 1px solid color-mix(in srgb, var(--accent, #6366f1) 55%, transparent);
+    border-radius: 2rem;
+    backdrop-filter: blur(16px) saturate(160%);
+    -webkit-backdrop-filter: blur(16px) saturate(160%);
+    box-shadow: 0 10px 30px rgba(0,0,0,0.6), 0 0 24px -10px var(--accent, #6366f1);
+}
+.track-info-btn {
+    display: flex; align-items: center; gap: 0.4rem;
+    background: transparent; border: none; color: var(--text, #fff);
+    cursor: pointer; padding: 0.3rem 0.4rem; border-radius: 1rem; min-height: 40px;
+}
+.current-track-title {
+    font-size: 0.72rem; font-weight: 600; white-space: nowrap;
+    overflow: hidden; text-overflow: ellipsis; max-width: 38vw;
+}
+
+.playlist-arrow { font-size: 0.6rem; color: var(--accent); transition: transform 0.25s ease; }
+.player-controls {
+    display: flex; align-items: center; gap: 0.2rem;
+    border-left: 1px solid rgba(255,255,255,0.15); padding-left: 0.5rem;
+}
+.ctrl-btn {
+    background: transparent; border: none; color: rgba(255,255,255,0.75);
+    width: 2.4rem; height: 2.4rem; border-radius: 50%;       /* 터치 영역 확보 */
+    display: flex; align-items: center; justify-content: center; cursor: pointer;
+}
+.ctrl-btn svg { width: 1.1rem; height: 1.1rem; fill: currentColor; }
+.ctrl-btn.main-ctrl { color: var(--accent, #6366f1); background: var(--accent-soft, rgba(99,102,241,0.16)); }
+
+.playlist-dropdown {
+    position: absolute; bottom: calc(100% + 0.7rem);
+    left: 50%; transform: translateX(-50%);
+    width: min(280px, 88vw);
+    background: rgba(10,11,17,0.94);
+    border: 1px solid color-mix(in srgb, var(--accent, #6366f1) 55%, transparent);
+    border-radius: 1rem;
+    backdrop-filter: blur(18px) saturate(160%);
+    -webkit-backdrop-filter: blur(18px) saturate(160%);
+    box-shadow: 0 14px 36px rgba(0,0,0,0.7);
+    overflow: hidden;
+}
+.playlist-header-title {
+    font-size: 0.62rem; font-weight: 800; letter-spacing: 0.15em; color: var(--accent);
+    padding: 0.6rem 0.85rem 0.3rem; border-bottom: 1px solid rgba(255,255,255,0.08);
+}
+.playlist-items { list-style: none; margin: 0; padding: 0.3rem; max-height: 180px; overflow-y: auto; }
+.playlist-item {
+    padding: 0.7rem; font-size: 0.74rem; color: rgba(255,255,255,0.75);
+
+    border-radius: 0.5rem; cursor: pointer;
+    display: flex; align-items: center; justify-content: space-between;
+}
+.playlist-item.active { background: var(--accent-soft, rgba(99,102,241,0.2)); color: var(--accent); font-weight: 700; }
+
+</style>
+</head>
+
+<body id="loginBody">
+
+<!-- Background photograph + day-accent duotone wash (matches staff_main.html) -->
+<div id="bg-photo-wrap" aria-hidden="true">
+    <img id="bg-photo" src="" alt="">
+    <div id="bg-wash"></div>
+    <div id="bg-shade"></div>
+    <div id="bg-grain"></div>
+</div>
+
+<!-- Signature scrolling marquee, behind the login card -->
+<div id="marquee-layer" aria-hidden="true">
+    <div class="marquee-track" id="marqueeTrack"></div>
+</div>
+
+<!-- Main content -->
+<div class="page-wrapper">
+
+    <!-- Header -->
+    <div class="brand-header w-full px-2">
+        <img src="images/login/login.gif" alt="Logo" class="logo-img" onerror="this.style.display='none'">
+        <span class="day-badge" id="day-badge"></span>
+        <h1 class="page-title" id="page-title">Staff Login</h1>
+        <p class="page-subtitle" id="page-subtitle">Daily Report System</p>
+    </div>
+
+    <!-- Login Card -->
+    <div class="login-card w-full">
+        <div style="position:relative;z-index:10;">
+
+            <p class="welcome-heading" id="welcome-heading">Welcome back</p>
+            <p class="welcome-sub" id="welcome-sub">Select your profile to continue</p>
+
+            <!-- Staff Selector -->
+            <div class="field-wrap">
+                <label class="field-label">Staff Member</label>
+                <div id="staff-selector-container">
+                    <div id="selected-staff" tabindex="0">
+                        <span id="selected-text">Loading staff list...</span>
+                        <svg class="dropdown-arrow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="currentColor">
+                            <path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80a8,8,0,0,1,11.32-11.32L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"/>
+                        </svg>
+                    </div>
+                    <div id="staff-dropdown"></div>
+                </div>
+            </div>
+
+            <!-- Password -->
+            <div class="field-wrap">
+                <label class="field-label">Secure Password</label>
+                <div class="password-wrap">
+                    <input type="password" id="password" class="input-field" placeholder="••••••••">
+                    <button type="button" class="eye-btn" onclick="togglePassword()">
+                        <svg id="eyeIcon" xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                            <path d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+                        </svg>
+                    </button>
+                </div>
+                <div class="forgot-row">
+                    <button onclick="findPassword()" class="forgot-btn">Forgot Password?</button>
+                </div>
+            </div>
+
+            <!-- Login Button -->
+            <button id="loginBtn" class="login-btn" onclick="handleLogin()">AUTHENTICATE</button>
+        </div>
+    </div>
+
+</div><!-- /page-wrapper -->
+
+<!-- Birthday Popup -->
+<div id="birthday-popup" class="hidden">
+    <div id="confetti-layer"></div>
+    <div class="birthday-inner">
+        <div id="bday-today-block"></div>
+        <div id="bday-upcoming-block"></div>
+        <div style="font-size:0.65rem;letter-spacing:0.2em;opacity:0.5;margin-bottom:1rem;">
+            CLOSING IN <span id="timer-seconds" style="font-weight:900;">10</span>s
+        </div>
+        <button onclick="closePopup()" id="birthday-close-btn"
+            style="width:100%;padding:0.75rem;border:1.5px solid var(--accent);cursor:pointer;border-radius:0.6rem;font-weight:700;font-size:0.85rem;background:transparent;color:var(--accent);transition:all 0.2s;">
+            Close
+        </button>
+    </div>
+</div>
+
+<!-- Ghost Overlay -->
+<div id="ghost-overlay" class="hidden">
+    <img id="ghost-image" src="" alt="Profile">
+</div>
+
+<!-- Music player -->
+<audio id="bgmAudio" preload="auto" playsinline></audio>
+<div id="playerContainer" class="player-container">
+    <div id="playlistDropdown" class="playlist-dropdown hidden">
+        <div class="playlist-header-title">PLAYLIST</div>
+        <ul id="playlistItems" class="playlist-items"></ul>
+    </div>
+    <div class="player-bar">
+        <button type="button" class="track-info-btn" onclick="togglePlaylistMenu()" title="Show Playlist">
+            <span>🎵</span>
+            <span id="currentTrackTitle" class="current-track-title">Loading...</span>
+            <span id="playlistArrow" class="playlist-arrow">▲</span>
+        </button>
+        <div class="player-controls">
+            <button type="button" class="ctrl-btn" onclick="prevTrack()" title="Previous">
+                <svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
+            </button>
+            <button type="button" class="ctrl-btn main-ctrl" onclick="togglePlayPause()" title="Play/Pause">
+                <svg id="playIcon" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                <svg id="pauseIcon" class="hidden" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+            </button>
+            <button type="button" class="ctrl-btn" onclick="nextTrack()" title="Next">
+                <svg viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
+            </button>
+        </div>
+    </div>
+</div>
+
+<script>
+(function() {
+    'use strict';
+
+    /* ── DAY THEMING (Sun=0 .. Sat=6, matches Date.getDay()) ──
+       ?day=0..6 still forces a preview theme, same as before. */
+    /* `bg` maps Mon→bg1.jpg … Sun→bg7.jpg, per the files in images/bg/ */
+    const DAY_CONFIG = {
+        0: { cls: 'day-sun', badge: '☀ Sunday',    title: 'Staff Login', heading: 'Restful Sunday',  sub: 'Select your profile to continue', btnText: 'SIGN IN',    marquee: 'SUNDAY · REST WELL · SEE YOU MONDAY', bg: 'bg2.png' },
+        1: { cls: 'day-mon', badge: '⚡ Monday',    title: 'Staff Login', heading: 'Welcome back',    sub: 'Select your profile to continue', btnText: 'AUTHENTICATE', marquee: 'MONDAY · NEW WEEK · NEW ENERGY', bg: 'bg1.jpg' },
+        2: { cls: 'day-tue', badge: '◎ Tuesday',   title: 'Staff Login', heading: '안녕하세요 ^^*',   sub: 'Select your profile to continue', btnText: 'SIGN IN',    marquee: 'TUESDAY · BREATHE · FOCUS · BEGIN', bg: 'bg2.png' },
+        3: { cls: 'day-wed', badge: '◆ Wednesday', title: 'Staff Login', heading: 'Welcome',         sub: 'Enter your credentials to proceed', btnText: 'ENTER',    marquee: 'WEDNESDAY · MIDWEEK · STAY PRECISE', bg: 'bg3.jpg' },
+        4: { cls: 'day-thu', badge: '🌿 Thursday',  title: 'Staff Login', heading: 'Good morning',    sub: 'Choose your name and sign in', btnText: 'SIGN IN',      marquee: 'THURSDAY · ALMOST THERE · KEEP GOING', bg: 'bg5.jpg' },
+        5: { cls: 'day-fri', badge: '🎉 Friday',    title: 'TGIF Login',  heading: "It's Friday!",   sub: 'Pick your name and let\'s go 🚀', btnText: "LET'S GO",   marquee: 'FRIDAY · WRAP IT UP · WELL DONE', bg: 'bg2.png' },
+        6: { cls: 'day-sat', badge: '🧊 Saturday',  title: 'Staff Login', heading: 'Easy Saturday',   sub: 'Select your profile to continue', btnText: 'SIGN IN',    marquee: 'SATURDAY · TAKE IT EASY · REST UP', bg: 'bg2.png' }
+    };
+
+    const dayParam = new URLSearchParams(window.location.search).get('day');
+    const forcedDay = (dayParam !== null && /^[0-6]$/.test(dayParam)) ? Number(dayParam) : null;
+    const now = new Date();
+    const cfg = DAY_CONFIG[forcedDay !== null ? forcedDay : now.getDay()] || DAY_CONFIG[1];
+
+    document.body.classList.add(cfg.cls);
+    const bgPhotoEl = document.getElementById('bg-photo');
+    if (bgPhotoEl) bgPhotoEl.src = 'images/bg/' + cfg.bg;
+    document.getElementById('day-badge').textContent = cfg.badge;
+    document.getElementById('page-title').textContent = cfg.title;
+    document.getElementById('welcome-heading').textContent = cfg.heading;
+    document.getElementById('welcome-sub').textContent = cfg.sub;
+    document.getElementById('loginBtn').textContent = cfg.btnText;
+
+    /* Looping marquee text — same construction as staff_main.html:
+       one long duplicated string so the translateX(-50%) loop is seamless. */
+    (function initMarquee() {
+        const track = document.getElementById('marqueeTrack');
+        if (!track) return;
+        const phrase = `TDLiD · ${cfg.marquee} · `;
+        const repeated = phrase.repeat(6);
+        track.innerHTML = `<span>${repeated}</span><span>${repeated}</span>`;
+    })();
+
+    /* Pause ambient animation while the tab is hidden */
+    function syncAnimState() { document.body.classList.toggle('anim-paused', document.hidden); }
+    document.addEventListener('visibilitychange', syncAnimState, { passive: true });
+    syncAnimState();
+
+    /* ── FIREBASE ── */
+    const firebaseConfig = { databaseURL: "https://tdlid-dailyreport-default-rtdb.firebaseio.com" };
+    if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+    const database = firebase.database();
+
+    /* ── STAFF SELECTOR ── */
+    let staffData = {};
+    let selectedStaff = '';
+    const selectedStaffEl = document.getElementById('selected-staff');
+    const selectedTextEl = document.getElementById('selected-text');
+    const staffDropdown = document.getElementById('staff-dropdown');
+    const dropdownArrow = selectedStaffEl.querySelector('.dropdown-arrow');
+    const passwordInput = document.getElementById('password');
+
+    /* ── MUSIC PLAYER — 요일별 곡 (days: 0=일 … 6=토) ──
+       요일은 이 페이지의 테마와 같은 값(forcedDay ?? now.getDay())을 사용 → ?day=N 테스트도 동일 적용 */
+    (function initMusicPlayer() {
+        const ALL_TRACKS = [
+            { title: "Monday - My Heart Will Go On",  src: "music/monday_My_Heart_Will_Go_On.mp3",  days: [1] },
+            { title: "Tuesday - Stay with me",        src: "music/tuesday_Stay_with_me.mp3",        days: [2] },
+            { title: "Wednesday - Farinelli",         src: "music/wednedsay_Farinelli.mp3",         days: [3] },
+            { title: "Thursday - Marriage of Figaro", src: "music/thursday_Marriage_of_Figaro.mp3", days: [4] },
+            { title: "Chopin - Nocturne No. 20",      src: "music/Chopin_Nocturne_No_20.mp3",       days: [5, 6, 0] }
+        ];
+        const musicDay = forcedDay !== null ? forcedDay : now.getDay();
+        const playlist = ALL_TRACKS.filter(t => t.days.includes(musicDay));
+        if (!playlist.length) { const pc = document.getElementById('playerContainer'); if (pc) pc.style.display = 'none'; return; }
+
+        let idx = 0;
+        const bgm = document.getElementById('bgmAudio');
+        const titleEl = document.getElementById('currentTrackTitle');
+        const dropdown = document.getElementById('playlistDropdown');
+        const listEl = document.getElementById('playlistItems');
+        const arrow = document.getElementById('playlistArrow');
+        const playIcon = document.getElementById('playIcon');
+        const pauseIcon = document.getElementById('pauseIcon');
+
+        const setIcons = (on) => { playIcon.classList.toggle('hidden', on); pauseIcon.classList.toggle('hidden', !on); };
+
+        function renderList() {
+            listEl.innerHTML = '';
+            playlist.forEach((t, i) => {
+                const li = document.createElement('li');
+                li.className = 'playlist-item' + (i === idx ? ' active' : '');
+                li.innerHTML = `<span>${i + 1}. ${t.title}</span>${i === idx ? '<span>♬</span>' : ''}`;
+                li.onclick = (e) => { e.stopPropagation(); playTrack(i); };
+
+                listEl.appendChild(li);
+            });
+        }
+        function playTrack(i) {
+            idx = i;
+            bgm.src = playlist[idx].src;
+            titleEl.textContent = playlist[idx].title;
+            renderList();
+            bgm.play().then(() => setIcons(true)).catch(err => {
+                setIcons(false);
+                titleEl.textContent = (err.name === 'NotAllowedError') ? 'Tap to play' : 'Audio error';
+                console.warn('[bgm]', err.name, err.message);
+            });
+        }
+
+        window.togglePlayPause = () => {
+            if (bgm.paused) bgm.play().then(() => setIcons(true)).catch(() => {});
+            else { bgm.pause(); setIcons(false); }
+        };
+        window.prevTrack = () => playTrack((idx - 1 + playlist.length) % playlist.length);
+        window.nextTrack = () => playTrack((idx + 1) % playlist.length);
+        window.togglePlaylistMenu = () => {
+            const hidden = dropdown.classList.toggle('hidden');
+            arrow.style.transform = hidden ? 'rotate(0deg)' : 'rotate(180deg)';
+        };
+
+        bgm.addEventListener('ended', () => window.nextTrack());
+        document.addEventListener('click', (e) => {
+            if (!document.getElementById('playerContainer').contains(e.target)) {
+                dropdown.classList.add('hidden'); arrow.style.transform = 'rotate(0deg)';
+            }
+        });
+
+        renderList();
+        playTrack(0);
+
+
+        /* 모바일 자동재생 정책: 사용자 동작(탭)이 들어올 때까지 재시도, 재생 성공 후에만 리스너 제거 */
+        const UNLOCK_EVENTS = ['pointerup', 'click', 'keydown', 'touchend'];
+        const cleanupUnlock = () => UNLOCK_EVENTS.forEach(ev => document.removeEventListener(ev, unlock));
+        function unlock() {
+            if (!bgm.paused) { cleanupUnlock(); return; }
+            bgm.play().then(() => {
+                setIcons(true);
+                titleEl.textContent = playlist[idx].title;
+                cleanupUnlock();
+            }).catch(err => console.warn('[bgm]', err.name, err.message));   // 실패하면 다음 탭에서 다시 시도
+        }
+        UNLOCK_EVENTS.forEach(ev => document.addEventListener(ev, unlock, { passive: true }));
+
+        /* 파일 문제 구분용 표시 (경로 오류·404 등) */
+        bgm.addEventListener('error', () => { titleEl.textContent = 'Audio file error'; console.warn('[bgm] load error:', bgm.src); });
+
+    })();
+
+    function initStaffSelector() {
+        database.ref('users').limitToFirst(50).once('value', (snap) => {
+            staffData = snap.val() || {};
+            if (!Object.keys(staffData).length) {
+                selectedTextEl.textContent = 'No staff available';
+                return;
+            }
+            selectedTextEl.textContent = 'Select Identity';
+            renderStaffDropdown();
+        }).catch(() => { selectedTextEl.textContent = 'Error loading staff'; });
+    }
+
+    function renderStaffDropdown() {
+        const frag = document.createDocumentFragment();
+        Object.keys(staffData).forEach(name => {
+            const user = staffData[name];
+            const opt = document.createElement('div');
+            opt.className = 'staff-option';
+            opt.dataset.name = name;
+
+            const av = document.createElement('div');
+            av.className = 'staff-avatar';
+            av.textContent = name.charAt(0).toUpperCase();
+
+            const nm = document.createElement('div');
+            nm.className = 'staff-name';
+            nm.textContent = name;
+
+            opt.appendChild(av);
+            opt.appendChild(nm);
+
+            if (user.role === 'admin' || user.role === 'manager') {
+                const rb = document.createElement('div');
+                rb.className = 'staff-role-badge';
+                rb.textContent = 'Manager';
+                opt.appendChild(rb);
+            }
+
+            opt.addEventListener('click', () => selectStaff(name, opt));
+            frag.appendChild(opt);
+        });
+        staffDropdown.appendChild(frag);
+    }
+
+    function selectStaff(name, optEl) {
+        selectedStaff = name;
+        selectedTextEl.textContent = name;
+        staffDropdown.querySelectorAll('.staff-option').forEach(o => o.classList.remove('selected'));
+        if (optEl) optEl.classList.add('selected');
+        closeDropdown();
+        passwordInput.focus();
+    }
+
+    function toggleDropdown() {
+        staffDropdown.classList.contains('active') ? closeDropdown() : openDropdown();
+    }
+    function openDropdown() {
+        staffDropdown.classList.add('active');
+        selectedStaffEl.classList.add('active');
+        dropdownArrow.classList.add('rotated');
+    }
+    function closeDropdown() {
+        staffDropdown.classList.remove('active');
+        selectedStaffEl.classList.remove('active');
+        dropdownArrow.classList.remove('rotated');
+    }
+
+    selectedStaffEl.addEventListener('click', toggleDropdown);
+    selectedStaffEl.addEventListener('keydown', e => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleDropdown(); }
+    });
+    document.addEventListener('click', e => {
+        if (!document.getElementById('staff-selector-container').contains(e.target)) closeDropdown();
+    });
+    passwordInput.addEventListener('keydown', e => {
+        if (e.key === 'Enter') { e.preventDefault(); handleLogin(); }
+    });
+
+    /* ── LOGIN ── */
+    window.handleLogin = function() {
+        const name = selectedStaff;
+        const pw = passwordInput.value;
+        if (!name || !pw) return alert("Please enter your credentials.");
+
+        database.ref('users/' + name).once('value', snap => {
+            const ud = snap.val();
+            if (!ud) return alert("User not found.");
+            if (ud.password === pw) {
+                sessionStorage.setItem('loggedInUser', name);
+                sessionStorage.setItem('userRole', ud.role);
+                database.ref('users/' + name).update({
+                    lastLogin: new Date().toISOString(),
+                    online_sts: 'ON'
+                });
+                showGhostEffect(ud.profileImg, name, ud.role);
+            } else {
+                alert("Incorrect password.");
+            }
+        });
+    };
+
+    function showGhostEffect(profileImg, name, role) {
+        const overlay = document.getElementById('ghost-overlay');
+        const img = document.getElementById('ghost-image');
+        let src;
+        if (profileImg) {
+            src = (profileImg.startsWith('images/') || profileImg.startsWith('http'))
+                ? profileImg : `images/profile/${profileImg}`;
+        } else {
+            src = 'https://ui-avatars.com/api/?name=' + encodeURIComponent(name) + '&background=3b82f6&color=fff&size=256';
+        }
+
+        const borders = { 'day-mon': '#38bdf8', 'day-tue': '#d4b483', 'day-wed': '#c8a84b', 'day-thu': '#6fbf5f', 'day-fri': '#ff2fc0', 'day-sat': '#7db8ff', 'day-sun': '#f97316' };
+        const bColor = borders[cfg.cls] || '#38bdf8';
+        img.style.border = `3px solid ${bColor}`;
+        img.style.boxShadow = `0 0 60px ${bColor}88`;
+
+        img.src = src;
+        overlay.classList.remove('hidden');
+
+        setTimeout(() => {
+            overlay.classList.add('hidden');
+            const userRole = (role || '').toLowerCase();
+            if (userRole === 'admin' || userRole === 'manager') {
+                location.href = "admin.html";
+            } else {
+                location.href = "staff_main.html";
+            }
+        }, 2500);
+    }
+
+    /* ── TOGGLE PASSWORD ── */
+    window.togglePassword = function() {
+        const inp = document.getElementById('password');
+        const icon = document.getElementById('eyeIcon');
+        if (inp.type === 'password') {
+            inp.type = 'text';
+            icon.innerHTML = `<path d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l18 18"/>`;
+        } else {
+            inp.type = 'password';
+            icon.innerHTML = `<path d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>`;
+        }
+    };
+
+    /* ── FORGOT PASSWORD (PhoneNo 본인 확인 후 힌트) ── */
+    const HINT_MAX_TRIES = 3;          // 전화번호 오입력 허용 횟수 (페이지 새로고침 시 초기화)
+    let hintTries = 0;
+
+    /* 비교용 전화번호 정규화: 숫자만 남기고, 국가번호 62·맨 앞 0 제거
+       → "0812-3456", "+62 812 3456", 8123456 (숫자형) 모두 같은 값으로 비교 */
+    const normPhone = v => {
+        let d = String(v ?? '').replace(/\D/g, '');
+        if (d.startsWith('62')) d = d.slice(2);
+        return d.replace(/^0+/, '');
+    };
+
+    window.findPassword = function() {
+        const name = selectedStaff;
+        if (!name) return alert("Please select your name from the list first.");
+        if (!confirm(`Request password hint for '${name}'?`)) return;
+        if (hintTries >= HINT_MAX_TRIES) return alert("Too many attempts.\nPlease contact your manager.");
+
+        database.ref('users/' + name).once('value').then(snap => {
+            const ud = snap.val();
+            if (!ud || !ud.password) return alert("Data not found.");
+
+            if (!normPhone(ud.PhoneNo)) {
+                return alert("No phone number is registered for this account.\nPlease contact your manager.");
+            }
+
+            const input = prompt(`[Identity Check]\n\nEnter the phone number registered for '${name}'.`);
+            if (input === null) return;                       // 취소
+
+            if (normPhone(input) !== normPhone(ud.PhoneNo)) {
+                hintTries++;
+                const left = HINT_MAX_TRIES - hintTries;
+                return alert(left > 0
+                    ? `Phone number does not match.\n${left} attempt(s) left.`
+                    : "Phone number does not match.\nPlease contact your manager.");
+            }
+
+            hintTries = 0;
+            const hint = String(ud.password).substring(0, 2) + '*'.repeat(10);   // 길이와 무관하게 별표 10개
+            alert(`[Security Hint]\n\nPassword starts with: ${hint}\n\nContact manager for full recovery.`);
+        }).catch(() => alert("Could not check your account. Please try again."));
+    };
+
+    /* ── BIRTHDAY POPUP ── */
+    (function() {
+        const popup = document.getElementById('birthday-popup');
+        const timerEl = document.getElementById('timer-seconds');
+        const confettiLayer = document.getElementById('confetti-layer');
+        let autoClose, countdown, confettiTimers = [];
+
+        const CELEBRATE_MSGS = [
+            "Wishing you a day as amazing as you are! 🎉",
+            "Hope your year ahead is full of great wins! 🥳",
+            "Cheers to another trip around the sun! 🌟",
+            "May your day be sweet as cake! 🍰",
+            "Let's make today a great one — happy birthday! 🎈"
+        ];
+        const pickMsg = () => CELEBRATE_MSGS[Math.floor(Math.random() * CELEBRATE_MSGS.length)];
+
+        const CONFETTI_COLORS = ['#ff2fc0', '#38bdf8', '#f97316', '#6fbf5f', '#c8a84b', '#ffffff'];
+
+        function launchConfetti(durationMs) {
+            confettiLayer.innerHTML = '';
+            const count = 60;
+            for (let i = 0; i < count; i++) {
+                const piece = document.createElement('div');
+                piece.className = 'confetti-piece';
+                const size = 6 + Math.random() * 7;
+                const isCircle = Math.random() > 0.5;
+                piece.style.width = size + 'px';
+                piece.style.height = (isCircle ? size : size * 0.4) + 'px';
+                piece.style.borderRadius = isCircle ? '50%' : '2px';
+                piece.style.left = Math.random() * 100 + 'vw';
+                piece.style.background = CONFETTI_COLORS[Math.floor(Math.random() * CONFETTI_COLORS.length)];
+                const fallDur = 2.6 + Math.random() * 1.8;
+                const delay = Math.random() * 0.6;
+                piece.style.setProperty('--drift', (Math.random() * 160 - 80) + 'px');
+                piece.style.setProperty('--spin', (Math.random() > 0.5 ? 1 : -1) * (360 + Math.random() * 540) + 'deg');
+                piece.style.animationDuration = fallDur + 's';
+                piece.style.animationDelay = delay + 's';
+                confettiLayer.appendChild(piece);
+            }
+            const clearT = setTimeout(() => { confettiLayer.innerHTML = ''; }, (durationMs || 5000));
+            confettiTimers.push(clearT);
+        }
+
+        window.closePopup = function() {
+            clearTimeout(autoClose);
+            clearInterval(countdown);
+            confettiTimers.forEach(clearTimeout);
+            confettiTimers = [];
+            confettiLayer.innerHTML = '';
+            popup.classList.add('hidden');
+        };
+
+        function renderTodayBlock(winners) {
+            const block = document.getElementById('bday-today-block');
+            if (!winners.length) { block.innerHTML = ''; return; }
+            block.innerHTML = `
+                <div class="bday-cake-icon">🎂</div>
+                <h2 class="bday-section-title">Happy Birthday!</h2>
+                <p class="bday-msg">${pickMsg()}</p>
+                ${winners.map(s => `
+                    <div class="bday-card">
+                        <div class="bday-avatar">${s.name.charAt(0).toUpperCase()}</div>
+                        <div class="bday-info">
+                            <div class="bday-name">${s.name}</div>
+                            <div class="bday-date">${s.date}</div>
+                        </div>
+                        <div style="font-size:1.2rem;">🎉</div>
+                    </div>`).join('')}
+            `;
+        }
+
+function renderUpcomingBlock(winners) {
+    const block = document.getElementById('bday-upcoming-block');
+    if (!winners.length) { block.innerHTML = ''; return; }
+    block.innerHTML = `
+        <hr class="bday-divider">
+        <p class="bday-upcoming-title">🗓️ Coming up this weekend</p>
+        <p class="bday-msg" style="margin-top:-0.3rem;">Happy birthday to YOU.    Get your wishes ready — don't forget to celebrate! 🎊</p>
+        ${winners.map(s => `
+            <div class="bday-card upcoming">
+                <div class="bday-avatar">${s.name.charAt(0).toUpperCase()}</div>
+                <div class="bday-info">
+                    <div class="bday-name">${s.name}</div>
+                    <div class="bday-date">${s.date}</div>
+                </div>
+                <div class="bday-day-tag">${s.day}</div>
+            </div>`).join('')}
+    `;
+}
+
+        const checkBirthdays = () => {
+            const n = new Date();
+            const fmtMD = (d) => `${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+            const todayMD = fmtMD(n);
+            const realDay = n.getDay(); // 0=Sun .. 5=Fri .. 6=Sat (actual calendar day, independent of ?day= preview)
+
+            database.ref('users').once('value', snap => {
+                const data = snap.val();
+                if (!data) return;
+
+                const todayWinners = Object.keys(data)
+                    .filter(nm => data[nm].birthday && data[nm].birthday.slice(5,10) === todayMD)
+                    .map(nm => ({ name: nm, date: data[nm].birthday }));
+
+                let upcomingWinners = [];
+                if (realDay === 5) { // Friday — look ahead to Saturday & Sunday
+                    const sat = new Date(n); sat.setDate(n.getDate() + 1);
+                    const sun = new Date(n); sun.setDate(n.getDate() + 2);
+                    const satMD = fmtMD(sat), sunMD = fmtMD(sun);
+                    upcomingWinners = Object.keys(data)
+                        .filter(nm => data[nm].birthday && (data[nm].birthday.slice(5,10) === satMD || data[nm].birthday.slice(5,10) === sunMD))
+                        .map(nm => ({ name: nm, date: data[nm].birthday, day: data[nm].birthday.slice(5,10) === satMD ? 'Saturday' : 'Sunday' }));
+                }
+
+                if (!todayWinners.length && !upcomingWinners.length) return;
+
+                renderTodayBlock(todayWinners);
+                renderUpcomingBlock(upcomingWinners);
+
+                popup.classList.remove('hidden');
+
+if (todayWinners.length) {
+    launchConfetti(5000);
+} else if (upcomingWinners.length) {
+    launchConfetti(3500); // 주말 예고는 살짝 짧고 은은하게
+}
+
+                let t = todayWinners.length ? 15 : 10;
+                timerEl.textContent = t;
+                countdown = setInterval(() => { timerEl.textContent = --t; if (t <= 0) clearInterval(countdown); }, 1000);
+                autoClose = setTimeout(window.closePopup, t * 1000);
+            });
+        };
+
+        setTimeout(checkBirthdays, 1000);
+    })();
+
+    initStaffSelector();
+
+})();
+</script>
+
+</body>
+</html>

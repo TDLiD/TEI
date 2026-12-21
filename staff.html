@@ -1,0 +1,2177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Dashboard - DAILY SYSTEM</title>
+    <script src="https://www.gstatic.com/firebasejs/9.10.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.10.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.10.0/firebase-database-compat.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/lunar-javascript/lunar.js"></script>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+    <link rel="stylesheet" type="text/css" href="https://npmcdn.com/flatpickr/dist/themes/dark.css">
+    <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.8/dist/web/static/pretendard.css" />
+
+    <style>
+        /* =====================================================
+           DAY-BASED THEME SYSTEM
+           0=Sun 1=Mon 2=Tue 3=Wed 4=Thu 5=Fri 6=Sat
+        ===================================================== */
+
+        /* ── MON ── Deep Navy Steel : 격자 홀로그램 */
+        body.day-1 {
+            --da: #3b82f6; --da2: #1d4ed8; --da3: #60a5fa;
+            --dg: rgba(59,130,246,0.16); --dg2: rgba(29,78,216,0.10);
+            --db: rgba(59,130,246,0.22); --db2: rgba(59,130,246,0.08);
+            --ds: rgba(12,20,40,0.95); --dc: rgba(10,18,36,0.82);
+            --panel-bg: linear-gradient(150deg,#020812 0%,#050f26 55%,#03091e 100%);
+            --aside-bg: linear-gradient(180deg,#020714 0%,#060d22 60%,#040a1e 100%);
+            --day-pattern: repeating-linear-gradient(
+                0deg, transparent, transparent 39px, rgba(59,130,246,0.12) 39px, rgba(59,130,246,0.12) 40px
+            ), repeating-linear-gradient(
+                90deg, transparent, transparent 39px, rgba(59,130,246,0.12) 39px, rgba(59,130,246,0.12) 40px
+            );
+            --day-label: "MON BLUEPRINT";
+            --day-font-style: normal;
+            --day-letter-spacing: 0.2em;
+        }
+
+        /* ── TUE ── Dark Emerald Forge : 사선 해킹 스캔라인 */
+        body.day-2 {
+            --da: #10b981; --da2: #047857; --da3: #34d399;
+            --dg: rgba(16,185,129,0.16); --dg2: rgba(4,120,87,0.10);
+            --db: rgba(16,185,129,0.22); --db2: rgba(16,185,129,0.08);
+            --ds: rgba(2,14,10,0.95); --dc: rgba(2,12,9,0.82);
+            --panel-bg: linear-gradient(150deg,#010d06 0%,#031a0c 55%,#021008 100%);
+            --aside-bg: linear-gradient(180deg,#010905 0%,#041408 60%,#030e07 100%);
+            --day-pattern: repeating-linear-gradient(
+                -45deg,
+                transparent 0px, transparent 8px,
+                rgba(16,185,129,0.05) 8px, rgba(16,185,129,0.05) 9px
+            );
+            --day-label: "TUE//MATRIX";
+            --day-font-style: italic;
+            --day-letter-spacing: 0.05em;
+        }
+
+        /* ── WED ── Crimson Obsidian : 다이아몬드 경고 패턴 */
+        body.day-3 {
+            --da: #ef4444; --da2: #b91c1c; --da3: #f87171;
+            --dg: rgba(239,68,68,0.16); --dg2: rgba(185,28,28,0.10);
+            --db: rgba(239,68,68,0.22); --db2: rgba(239,68,68,0.08);
+            --ds: rgba(16,4,4,0.95); --dc: rgba(14,3,3,0.82);
+            --panel-bg: linear-gradient(150deg,#0e0202 0%,#1c0404 55%,#130303 100%);
+            --aside-bg: linear-gradient(180deg,#0b0202 0%,#160303 60%,#100202 100%);
+            --day-pattern: repeating-conic-gradient(
+                rgba(239,68,68,0.07) 0% 25%, transparent 0% 50%
+            ) 0 0 / 28px 28px;
+            --day-label: "WED ◆ ALERT";
+            --day-font-style: normal;
+            --day-letter-spacing: 0.15em;
+        }
+
+        /* ── THU ── Violet Abyss : 육각형 우주 허니콤 */
+        body.day-4 {
+            --da: #a855f7; --da2: #7c3aed; --da3: #c084fc;
+            --dg: rgba(168,85,247,0.16); --dg2: rgba(124,58,237,0.10);
+            --db: rgba(168,85,247,0.22); --db2: rgba(168,85,247,0.08);
+            --ds: rgba(9,3,17,0.95); --dc: rgba(8,3,16,0.82);
+            --panel-bg: linear-gradient(150deg,#060112 0%,#0d031e 55%,#090216 100%);
+            --aside-bg: linear-gradient(180deg,#04010e 0%,#0a021a 60%,#070112 100%);
+            --day-pattern: radial-gradient(circle at 50% 50%, rgba(168,85,247,0.06) 15%, transparent 16%) 0 0 / 26px 26px,
+                           radial-gradient(circle at 0 100%, rgba(168,85,247,0.06) 15%, transparent 16%) 0 0 / 26px 26px;
+            --day-label: "THU ✦ COSMOS";
+            --day-font-style: italic;
+            --day-letter-spacing: 0.1em;
+        }
+
+        /* ── FRI ── Amber Furnace : 물결 열기 이퀄라이저 */
+        body.day-5 {
+            --da: #f59e0b; --da2: #d97706; --da3: #fcd34d;
+            --dg: rgba(245,158,11,0.16); --dg2: rgba(217,119,6,0.10);
+            --db: rgba(245,158,11,0.22); --db2: rgba(245,158,11,0.08);
+            --ds: rgba(18,12,2,0.95); --dc: rgba(16,11,2,0.82);
+            --panel-bg: linear-gradient(150deg,#0f0700 0%,#1a0e00 55%,#130b00 100%);
+            --aside-bg: linear-gradient(180deg,#0c0600 0%,#160c00 60%,#100900 100%);
+            --day-pattern: repeating-radial-gradient(
+                ellipse at 50% 200%,
+                transparent 0%, transparent 20%,
+                rgba(245,158,11,0.06) 21%, rgba(245,158,11,0.06) 22%,
+                transparent 23%
+            );
+            --day-label: "FRI // IGNITE";
+            --day-font-style: italic;
+            --day-letter-spacing: 0.08em;
+        }
+
+        /* ── SAT ── Slate Void */
+        body.day-6 {
+            --da: #64748b; --da2: #475569; --da3: #94a3b8;
+            --dg: rgba(100,116,139,0.14); --dg2: rgba(71,85,105,0.08);
+            --db: rgba(100,116,139,0.20); --db2: rgba(100,116,139,0.07);
+            --ds: rgba(7,9,13,0.95); --dc: rgba(6,8,12,0.82);
+            --panel-bg: linear-gradient(150deg,#040507 0%,#070a0f 55%,#050608 100%);
+            --aside-bg: linear-gradient(180deg,#030406 0%,#060810 60%,#040507 100%);
+            --day-pattern: radial-gradient(circle, rgba(100,116,139,0.12) 1px, transparent 1px) 0 0 / 18px 18px;
+            --day-label: "SAT · VOID";
+            --day-font-style: normal;
+            --day-letter-spacing: 0.25em;
+        }
+
+        /* ── SUN ── Slate Void : 동심원 파동 */
+        body.day-0 {
+            --da: #64748b; --da2: #475569; --da3: #94a3b8;
+            --dg: rgba(100,116,139,0.14); --dg2: rgba(71,85,105,0.08);
+            --db: rgba(100,116,139,0.20); --db2: rgba(100,116,139,0.07);
+            --ds: rgba(7,9,13,0.95); --dc: rgba(6,8,12,0.82);
+            --panel-bg: radial-gradient(ellipse at 30% 40%, #0a0c10 0%, #050608 100%);
+            --aside-bg: linear-gradient(180deg,#030406 0%,#060810 60%,#040507 100%);
+            --day-pattern: repeating-radial-gradient(circle at 50% 50%,
+                transparent 0px, transparent 30px,
+                rgba(100,116,139,0.06) 31px, rgba(100,116,139,0.06) 32px
+            );
+            --day-label: "SUN · REST";
+            --day-font-style: normal;
+            --day-letter-spacing: 0.25em;
+        }
+
+        /* =====================================================
+           ASIDE TOP SHIMMER BAR — per day
+        ===================================================== */
+        body.day-1 aside::before { background: linear-gradient(90deg, #1d4ed8, #3b82f6, #60a5fa, #3b82f6, #1d4ed8); }
+        body.day-2 aside::before { background: linear-gradient(90deg, #047857, #10b981, #34d399, #10b981, #047857); }
+        body.day-3 aside::before { background: linear-gradient(90deg, #b91c1c, #ef4444, #f87171, #ef4444, #b91c1c); }
+        body.day-4 aside::before { background: linear-gradient(90deg, #7c3aed, #a855f7, #c084fc, #a855f7, #7c3aed); }
+        body.day-5 aside::before { background: linear-gradient(90deg, #d97706, #f59e0b, #fcd34d, #f59e0b, #d97706); }
+        body.day-0 aside::before, body.day-6 aside::before { background: linear-gradient(90deg, #475569, #64748b, #94a3b8, #64748b, #475569); }
+
+        body.day-1 #mobileHeader::before { background: linear-gradient(90deg, #1d4ed8, #3b82f6, #60a5fa, #3b82f6, #1d4ed8); background-size:200% 100%; animation: shimmer 3s linear infinite; }
+        body.day-2 #mobileHeader::before { background: linear-gradient(90deg, #047857, #10b981, #34d399, #10b981, #047857); background-size:200% 100%; animation: shimmer 3s linear infinite; }
+        body.day-3 #mobileHeader::before { background: linear-gradient(90deg, #b91c1c, #ef4444, #f87171, #ef4444, #b91c1c); background-size:200% 100%; animation: shimmer 3s linear infinite; }
+        body.day-4 #mobileHeader::before { background: linear-gradient(90deg, #7c3aed, #a855f7, #c084fc, #a855f7, #7c3aed); background-size:200% 100%; animation: shimmer 3s linear infinite; }
+        body.day-5 #mobileHeader::before { background: linear-gradient(90deg, #d97706, #f59e0b, #fcd34d, #f59e0b, #d97706); background-size:200% 100%; animation: shimmer 3s linear infinite; }
+        body.day-0 #mobileHeader::before, body.day-6 #mobileHeader::before { background: linear-gradient(90deg, #475569, #64748b, #94a3b8, #64748b, #475569); background-size:200% 100%; animation: shimmer 3s linear infinite; }
+
+        /* ── Orbs ── */
+        body.day-1 .day-orb  { background: radial-gradient(circle, rgba(59,130,246,0.25) 0%, transparent 70%); }
+        body.day-2 .day-orb  { background: radial-gradient(circle, rgba(16,185,129,0.25) 0%, transparent 70%); }
+        body.day-3 .day-orb  { background: radial-gradient(circle, rgba(239,68,68,0.25) 0%, transparent 70%); }
+        body.day-4 .day-orb  { background: radial-gradient(circle, rgba(168,85,247,0.25) 0%, transparent 70%); }
+        body.day-5 .day-orb  { background: radial-gradient(circle, rgba(245,158,11,0.25) 0%, transparent 70%); }
+        body.day-0 .day-orb, body.day-6 .day-orb { background: radial-gradient(circle, rgba(100,116,139,0.2) 0%, transparent 70%); }
+
+        /* ── Badge shapes ── */
+        body.day-1 .day-badge { border-radius: 4px; }
+        body.day-2 .day-badge { border-radius: 0; clip-path: polygon(6px 0%,100% 0%,calc(100% - 6px) 100%,0% 100%); }
+        body.day-3 .day-badge { clip-path: polygon(8px 0%,100% 0%,100% 100%,0 100%,0 8px); border-radius:0; }
+        body.day-4 .day-badge { border-radius: 999px; }
+        body.day-5 .day-badge { border-radius: 2px 12px 2px 12px; }
+        body.day-0 .day-badge, body.day-6 .day-badge { border-radius: 50%; width: 40px; height: 40px; display:inline-flex;align-items:center;justify-content:center; }
+
+        /* ── Brand title per-day ── */
+        body.day-1 .brand-title { font-weight: 900; letter-spacing: -0.04em; font-style: normal; }
+        body.day-2 .brand-title { font-weight: 900; letter-spacing: 0.02em; font-style: italic; text-transform: uppercase; }
+        body.day-3 .brand-title { font-weight: 900; letter-spacing: 0.08em; font-style: normal; text-transform: uppercase; }
+        body.day-4 .brand-title { font-weight: 900; letter-spacing: -0.02em; font-style: italic; }
+        body.day-5 .brand-title { font-weight: 900; letter-spacing: 0.04em; font-style: italic; }
+        body.day-0 .brand-title, body.day-6 .brand-title { font-weight: 400; letter-spacing: 0.15em; font-style: normal; }
+
+
+        /* =====================================================
+           SIDEBAR 3D DECORATIONS — per day
+        ===================================================== */
+
+        /* MON: three vertical lines on the right edge */
+        body.day-1 aside .deco-lines { position:absolute;right:6px;top:80px;bottom:80px;display:flex;gap:3px;pointer-events:none;z-index:0; }
+        body.day-1 aside .deco-lines span { display:block;width:1px;border-radius:999px;background:var(--db); }
+        body.day-1 aside .deco-lines span:nth-child(1){opacity:.8;}
+        body.day-1 aside .deco-lines span:nth-child(2){opacity:.4;}
+        body.day-1 aside .deco-lines span:nth-child(3){opacity:.15;}
+
+        /* WED: warning corner notches */
+        body.day-3 aside .deco-corner    { position:absolute;bottom:16px;left:16px;width:24px;height:24px;border-left:2px solid var(--da);border-bottom:2px solid var(--da);opacity:.4;pointer-events:none; }
+        body.day-3 aside .deco-corner-tr { position:absolute;top:16px;right:16px;width:24px;height:24px;border-right:2px solid var(--da);border-top:2px solid var(--da);opacity:.4;pointer-events:none; }
+
+        /* THU: star particles */
+        body.day-4 .star-particle { position:fixed;pointer-events:none;z-index:0;width:2px;height:2px;border-radius:50%;background:var(--da);animation:starFloat var(--dur,8s) ease-in-out infinite alternate; }
+
+        /* FRI: ember particles */
+        body.day-5 .ember-particle { position:fixed;pointer-events:none;z-index:0;width:3px;height:3px;border-radius:50%;background:var(--da);animation:emberRise var(--dur,6s) ease-out infinite;opacity:0; }
+        @keyframes emberRise {
+            0%   { opacity:0.8;transform:translateY(0) translateX(0) scale(1); }
+            100% { opacity:0;transform:translateY(-120px) translateX(var(--dx,20px)) scale(0.3); }
+        }
+
+        /* =====================================================
+           ★ SIDEBAR COLLAPSE SYSTEM ★
+        ===================================================== */
+
+        /* The sidebar itself: collapsible on desktop */
+        aside {
+            --aside-w: 20rem;      /* 320px open */
+            --aside-w-closed: 0px; /* fully hidden */
+            background: var(--aside-bg);
+            border-right: 1px solid var(--db);
+            box-shadow: 4px 0 32px rgba(0,0,0,0.6), inset 0 0 50px var(--dg2);
+            position: relative;
+            /* transition for slide */
+            transition:
+                width 0.45s cubic-bezier(0.4,0,0.2,1),
+                min-width 0.45s cubic-bezier(0.4,0,0.2,1),
+                box-shadow 0.45s ease,
+                opacity 0.35s ease;
+            overflow: hidden;
+            will-change: width;
+        }
+
+        /* Desktop: open = 320px, closed = 0 */
+        @media (min-width: 1024px) {
+            aside {
+                width: var(--aside-w);
+                min-width: var(--aside-w);
+                height: 100vh;
+                position: sticky;
+                top: 0;
+                flex-shrink: 0;
+            }
+            aside.sidebar-collapsed {
+                width: var(--aside-w-closed) !important;
+                min-width: var(--aside-w-closed) !important;
+                opacity: 0;
+                pointer-events: none;
+                box-shadow: none;
+                border-right-color: transparent;
+            }
+        }
+
+        /* Desktop sidebar inner wrapper — prevent content from flashing during slide */
+        aside > .sidebar-inner {
+            width: var(--aside-w); /* fixed, not shrunk */
+            min-width: var(--aside-w);
+            height: 100%;
+            overflow: hidden;
+        }
+
+        /* ── Toggle button (peek tab) shown when collapsed on desktop ── */
+        #sidebarToggleTab {
+            position: fixed;
+            left: 0; top: 50%;
+            transform: translateY(-50%);
+            z-index: 1200;
+            background: var(--da2);
+            border: 1px solid var(--db);
+            border-left: none;
+            border-radius: 0 10px 10px 0;
+            padding: 12px 6px;
+            cursor: pointer;
+            box-shadow: 4px 0 16px var(--dg), 0 0 0 1px var(--db);
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            gap: 3px;
+            opacity: 0;
+            transition: opacity 0.3s ease, background 0.2s;
+        }
+        #sidebarToggleTab.visible {
+            opacity: 1;
+        }
+        #sidebarToggleTab:hover {
+            background: var(--da);
+        }
+        #sidebarToggleTab .tab-chevron {
+            font-size: 11px;
+            color: white;
+            font-weight: 900;
+            line-height: 1;
+        }
+        #sidebarToggleTab .tab-label {
+            font-size: 8px;
+            color: rgba(255,255,255,0.7);
+            font-weight: 900;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            writing-mode: vertical-rl;
+            text-orientation: mixed;
+        }
+
+        /* ── Collapsed indicator line on left edge ── */
+        #sidebarEdgeLine {
+            position: fixed;
+            left: 0; top: 0; bottom: 0;
+            width: 2px;
+            background: linear-gradient(180deg, transparent, var(--da), var(--da3), var(--da), transparent);
+            z-index: 1050;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s ease;
+        }
+        #sidebarEdgeLine.visible { opacity: 1; }
+
+        /* ── Main content expands when sidebar collapses ── */
+        main {
+            flex: 1;
+            min-width: 0;
+            transition: all 0.45s cubic-bezier(0.4,0,0.2,1);
+        }
+        /* =====================================================
+           GLOBAL BASE
+        ===================================================== */
+        *, *::before, *::after { box-sizing: border-box; }
+
+        body {
+            font-family: "Pretendard", sans-serif;
+            background: var(--panel-bg);
+            color: #e2e8f0;
+            margin: 0; padding: 0;
+            min-height: 100vh;
+            overflow-x: hidden;
+            position: relative;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* Day pattern layer */
+        body::before {
+            content: '';
+            position: fixed; inset: 0;
+            background: var(--day-pattern);
+            opacity: 0.9;
+            pointer-events: none;
+            z-index: 0;
+            animation: patternDrift 60s linear infinite;
+        }
+        @keyframes patternDrift {
+            0%   { background-position: 0 0, 0 0; }
+            100% { background-position: 60px 60px, 60px 60px; }
+        }
+        body.day-1::before { animation: patternDrift 45s linear infinite; }
+        body.day-2::before { animation: patternDrift 80s linear infinite; }
+
+        /* Ambient orbs */
+        .day-orb {
+            position: fixed;
+            top: -20%; left: -10%;
+            width: 65%; height: 65%;
+            pointer-events: none; z-index: 0;
+            animation: orbFloat 16s ease-in-out infinite alternate;
+        }
+        @keyframes orbFloat {
+            0%   { transform: translate(0,0) scale(1) rotate(0deg); }
+            100% { transform: translate(8%,5%) scale(1.12) rotate(3deg); }
+        }
+        .day-orb-2 {
+            position: fixed;
+            bottom: -15%; right: -10%;
+            width: 45%; height: 45%;
+            pointer-events: none; z-index: 0;
+            animation: orbFloat2 20s ease-in-out infinite alternate;
+        }
+        @keyframes orbFloat2 {
+            0%   { transform: translate(0,0) scale(1); opacity: 0.5; }
+            100% { transform: translate(-5%,-5%) scale(1.08); opacity: 0.8; }
+        }
+
+        main, aside, header, nav { position: relative; z-index: 1; }
+
+        /* =====================================================
+           GLASS PANEL
+        ===================================================== */
+        .glass-panel {
+            background: var(--dc);
+            border: 1px solid var(--db);
+            box-shadow:
+                0 0 0 1px var(--db),
+                0 8px 24px rgba(0,0,0,0.5),
+                0 20px 60px rgba(0,0,0,0.4),
+                inset 0 1px 0 rgba(255,255,255,0.06),
+                inset 0 -1px 0 rgba(0,0,0,0.25);
+            backdrop-filter: blur(16px);
+        }
+
+        /* =====================================================
+           ASIDE :: before top shimmer
+        ===================================================== */
+        aside::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0;
+            height: 2px;
+            background-size: 200% 100%;
+            animation: shimmer 3s linear infinite;
+            z-index: 10;
+        }
+        @keyframes shimmer {
+            0%   { background-position: 200% 0; }
+            100% { background-position: -200% 0; }
+        }
+        /* =====================================================
+           DAY BADGE
+        ===================================================== */
+        .day-badge {
+            display: inline-flex; align-items: center; gap: 5px;
+            padding: 3px 10px;
+            background: var(--dg2);
+            border: 1px solid var(--db);
+            font-size: 0.6rem;
+            font-weight: 900;
+            letter-spacing: 0.12em;
+            color: var(--da3);
+            text-transform: uppercase;
+            box-shadow: 0 0 10px var(--dg2), 0 0 20px var(--dg);
+            transition: all 0.3s ease;
+        }
+        .day-dot {
+            width: 5px; height: 5px;
+            border-radius: 50%;
+            background: var(--da);
+            box-shadow: 0 0 5px var(--da);
+            animation: dotPulse 2s ease-in-out infinite;
+        }
+        @keyframes dotPulse {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50%       { opacity: 0.5; transform: scale(0.65); }
+        }
+
+        /* =====================================================
+           WEATHER CHIP
+        ===================================================== */
+        #jakartaWeather, #mobileWeatherChip {
+            background: rgba(0,0,0,0.35);
+            border: 1px solid var(--db);
+            box-shadow: inset 0 1px 0 rgba(255,255,255,0.04);
+        }
+        #weatherTemp, #mobileWeatherTemp { color: var(--da3) !important; }
+        /* =====================================================
+           FLOATING MUSIC PLAYER — bottom-right, ported from index.html
+        ===================================================== */
+        .player-container { position: fixed; bottom: 1.5rem; right: 1.5rem; z-index: 2500; }
+        .player-bar {
+            display: flex; align-items: center; gap: 0.75rem;
+            padding: 0.55rem 0.9rem;
+            background: var(--dc, rgba(10,11,17,0.9));
+            border: 1px solid var(--da);
+            border-radius: 2rem;
+            backdrop-filter: blur(14px) saturate(160%);
+            -webkit-backdrop-filter: blur(14px) saturate(160%);
+            box-shadow: 0 10px 30px rgba(0,0,0,0.6), 0 0 24px -10px var(--da);
+        }
+        .track-info-btn {
+            display: flex; align-items: center; gap: 0.45rem;
+            background: transparent; border: none; color: #fff; cursor: pointer;
+            padding: 0.2rem 0.4rem; border-radius: 1rem; transition: background 0.2s ease;
+        }
+        .track-info-btn:hover { background: rgba(255,255,255,0.08); }
+        .current-track-title { font-size: 0.72rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 140px; }
+        .playlist-arrow { font-size: 0.6rem; color: var(--da); transition: transform 0.25s ease; }
+        .player-controls { display: flex; align-items: center; gap: 0.25rem; border-left: 1px solid var(--db); padding-left: 0.5rem; }
+        .ctrl-btn {
+            background: transparent; border: none; color: rgba(255,255,255,0.75);
+            width: 1.8rem; height: 1.8rem; border-radius: 50%;
+            display: flex; align-items: center; justify-content: center; cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        .ctrl-btn svg { width: 1rem; height: 1rem; fill: currentColor; }
+        .ctrl-btn:hover { color: var(--da); background: rgba(255,255,255,0.08); }
+        .ctrl-btn.main-ctrl { color: var(--da); background: var(--dg2); }
+        .ctrl-btn.main-ctrl:hover { transform: scale(1.1); box-shadow: 0 0 14px -4px var(--da); }
+        .playlist-dropdown {
+            position: absolute; bottom: calc(100% + 0.6rem); right: 0; width: 270px;
+            background: var(--dc, rgba(8,9,15,0.95));
+            border: 1px solid var(--da);
+            border-radius: 1rem;
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            box-shadow: 0 12px 32px rgba(0,0,0,0.7);
+            overflow: hidden;
+            transition: opacity 0.25s ease, transform 0.25s ease;
+        }
+        .playlist-dropdown.hidden { display: none; }
+        .playlist-header-title { font-size: 0.62rem; font-weight: 800; letter-spacing: 0.15em; color: var(--da); padding: 0.6rem 0.85rem 0.3rem; border-bottom: 1px solid var(--db); }
+        .playlist-items { list-style: none; margin: 0; padding: 0.3rem; max-height: 180px; overflow-y: auto; }
+        .playlist-item {
+            padding: 0.5rem 0.7rem; font-size: 0.7rem; color: rgba(255,255,255,0.7);
+            border-radius: 0.5rem; cursor: pointer; display: flex; align-items: center; justify-content: space-between;
+            transition: background 0.15s ease, color 0.15s ease;
+        }
+        .playlist-item:hover { background: rgba(255,255,255,0.08); color: #fff; }
+        .playlist-item.active { background: var(--dg); color: var(--da); font-weight: 700; }
+        @media (max-width: 1023px) { .player-container { bottom: 6.5rem; right: 1rem; } }
+
+        /* =====================================================
+           MOBILE HEADER & NAV
+        ===================================================== */
+        #mobileHeader {
+            background: var(--aside-bg);
+            border-bottom: 1px solid var(--db);
+            box-shadow: 0 2px 20px rgba(0,0,0,0.5), 0 0 30px var(--dg2), inset 0 -1px 0 var(--db);
+            position: relative;
+        }
+        #mobileHeader::before {
+            content: '';
+            position: absolute; top: 0; left: 0; right: 0; height: 2px;
+        }
+
+        .mobile-bottom-nav {
+            background: var(--aside-bg) !important;
+            border-top: 1px solid var(--db) !important;
+            box-shadow: 0 -4px 24px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.04) !important;
+        }
+
+        /* =====================================================
+           MODAL
+        ===================================================== */
+        #profileCustomModal > div {
+            background: var(--ds);
+            border: 1px solid var(--db);
+            box-shadow:
+                0 0 0 1px var(--db),
+                0 24px 70px rgba(0,0,0,0.85),
+                0 0 80px var(--dg2),
+                inset 0 1px 0 rgba(255,255,255,0.06);
+        }
+        #profileCustomModal > div > div:first-child {
+            background: var(--dg2);
+            border-bottom: 1px solid var(--db);
+        }
+        #modalTitle { color: var(--da3) !important; text-shadow: 0 0 10px var(--dg); }
+        #profileCustomModal > div > div:first-child button { color: #475569; transition: all 0.2s; }
+        #profileCustomModal > div > div:first-child button:hover { color: var(--da); background: var(--dg2); }
+
+        .modal-footer-btns {
+            display: flex; gap: 12px; margin-top: 20px;
+            padding: 20px 0 10px 0;
+            border-top: 1px solid var(--db);
+            position: sticky; bottom: 0;
+            background: var(--ds); z-index: 20;
+        }
+        .modal-footer-btns button {
+            flex: 1; padding: 14px; border-radius: 1rem;
+            font-size: 11px; font-weight: 900;
+            text-transform: uppercase; letter-spacing: 0.1em;
+            transition: all 0.2s;
+        }
+        .btn-modal-cancel { background: rgba(255,255,255,0.04); color: #94a3b8; border: 1px solid rgba(255,255,255,0.08); }
+        .btn-modal-save { background: var(--da2); color: white; border: 1px solid var(--db); box-shadow: 0 6px 14px var(--dg2); }
+        .btn-modal-save:disabled { opacity: 0.4; cursor: not-allowed; filter: grayscale(1); }
+
+        /* =====================================================
+           PROFILE PICKER
+        ===================================================== */
+        .profile-opt {
+            border: 2px solid transparent; border-radius: 1rem;
+            overflow: hidden; background: rgba(255,255,255,0.04); transition: all 0.2s;
+        }
+        .profile-opt:hover { border-color: var(--da); box-shadow: 0 0 10px var(--dg); transform: scale(1.04); }
+        .profile-option-active {
+            border-color: var(--da) !important;
+            box-shadow: 0 0 18px var(--dg) !important;
+            transform: scale(1.06) !important;
+            z-index: 10;
+        }
+
+        /* =====================================================
+           BIRTHDAY
+        ===================================================== */
+        @keyframes birthdayBlink {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50%       { opacity: 0.7; transform: scale(1.05); }
+        }
+        .birthday-active { animation: birthdayBlink 1.5s infinite ease-in-out; }
+        #birthdayAlert span:first-child,
+        #mobileBirthdayAlert span:first-child { color: var(--da3) !important; }
+
+        /* =====================================================
+           TIMER & ONLINE PANEL
+        ===================================================== */
+        .day-spin { border-color: var(--db); border-top-color: var(--da); }
+
+        .timer-wrapper {
+            background: rgba(0,0,0,0.3);
+            border: 1px solid var(--db);
+            border-radius: 0.75rem;
+            padding: 8px 14px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 10px;
+            color: #64748b;
+            font-weight: 700;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+        }
+        #logout-timer {
+            color: var(--da3);
+            font-weight: 900;
+            font-size: 12px;
+            letter-spacing: 0.08em;
+            font-family: 'Courier New', monospace;
+        }
+
+        #onlineUsersPanel {
+            border-radius: 0.875rem;
+            border: 1px solid var(--db);
+            overflow: hidden;
+            position: relative;
+            background: rgba(0,0,0,0.4);
+            box-shadow: 0 0 0 1px var(--db), 0 4px 16px rgba(0,0,0,0.4), inset 0 0 20px var(--dg2);
+            margin-bottom: 0.5rem;
+        }
+        #onlineUsersPanel::before {
+            content: '';
+            position: absolute; top: 0; left: -100%; width: 50%; height: 100%;
+            background: linear-gradient(90deg, transparent, var(--dg2), transparent);
+            animation: onlineScan 5s linear infinite;
+            pointer-events: none; z-index: 0;
+        }
+        @keyframes onlineScan { 0%{left:-60%}100%{left:160%} }
+
+        .online-panel-header {
+            background: var(--dg2);
+            border-bottom: 1px solid var(--db);
+            padding: 7px 12px;
+            display: flex; align-items: center; justify-content: space-between;
+            position: relative; z-index: 1;
+        }
+        .online-panel-title {
+            font-size: 0.58rem; font-weight: 900;
+            letter-spacing: 0.15em; color: var(--da3);
+            text-transform: uppercase;
+            display: flex; align-items: center; gap: 6px;
+        }
+        .online-count-badge {
+            font-size: 0.55rem; font-weight: 900;
+            padding: 2px 7px; border-radius: 999px;
+            background: var(--da); color: #000;
+            letter-spacing: 0.05em; min-width: 18px; text-align: center;
+            box-shadow: 0 0 8px var(--dg);
+            animation: countPop 0.3s ease;
+        }
+        @keyframes countPop { 0%{transform:scale(0.7)}60%{transform:scale(1.2)}100%{transform:scale(1)} }
+
+        #onlineUsersList {
+            position: relative; z-index: 1;
+            max-height: 160px; overflow-y: auto; overflow-x: hidden;
+            scrollbar-width: none; padding: 5px;
+            display: flex; flex-direction: column; gap: 3px;
+        }
+        #onlineUsersList::-webkit-scrollbar { display: none; }
+
+        .online-user-item {
+            display: flex; align-items: center; gap: 8px;
+            padding: 5px 8px; border-radius: 0.6rem;
+            background: var(--dg2); border: 1px solid transparent;
+            transition: all 0.25s ease;
+            position: relative; overflow: hidden;
+            animation: slideInUser 0.35s ease both;
+        }
+        @keyframes slideInUser { from{opacity:0;transform:translateX(-8px)}to{opacity:1;transform:translateX(0)} }
+        .online-user-item:hover { background: var(--dg); border-color: var(--db); transform: translateX(2px); }
+        .online-user-item::before {
+            content:''; position:absolute; left:0; top:0; bottom:0; width:2px;
+            background:var(--da); border-radius:0 2px 2px 0; box-shadow:0 0 6px var(--dg);
+        }
+        .online-user-avatar { width:24px;height:24px;border-radius:50%;border:1.5px solid var(--db);object-fit:cover;flex-shrink:0;box-shadow:0 0 8px var(--dg2); }
+        .online-user-name { font-size:0.63rem;font-weight:900;color:#e2e8f0;text-transform:uppercase;letter-spacing:0.05em;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis; }
+        .online-user-time { font-size:0.5rem;font-weight:700;color:var(--da3);letter-spacing:0.04em;white-space:nowrap;flex-shrink:0; }
+        .online-live-dot { width:5px;height:5px;border-radius:50%;background:var(--da);box-shadow:0 0 5px var(--da);flex-shrink:0;animation:livePulse 1.8s ease-in-out infinite; }
+        @keyframes livePulse { 0%,100%{opacity:1}50%{opacity:0.4} }
+        .online-empty { text-align:center;padding:12px 8px;font-size:0.58rem;font-weight:700;color:#334155;letter-spacing:0.1em;text-transform:uppercase; }
+
+        /* =====================================================
+           ANIMATIONS
+        ===================================================== */
+        .animate-fadeIn {
+            animation: fadeInUp 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+        }
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(14px); }
+            to   { opacity: 1; transform: translateY(0); }
+        }
+
+        /* =====================================================
+           RESPONSIVE
+        ===================================================== */
+        @media (max-width: 1023px) {
+            body { padding-top: 65px; padding-bottom: 90px; }
+            aside {
+                width: 100% !important; height: 65px !important;
+                position: fixed; top: 0; z-index: 1000;
+                border-right: none !important;
+                transition: none !important; /* no slide on mobile */
+            }
+            aside.sidebar-collapsed {
+                width: 100% !important;
+                min-width: unset !important;
+                opacity: 1 !important;
+                pointer-events: all !important;
+            }
+        }
+        @media (min-width: 1024px) {
+            body { padding-top: 0; padding-bottom: 0; }
+            aside { height: 100vh !important; position: sticky; top: 0; }
+        }
+
+        #mobile-birthday-dot.active { display: block !important; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+
+        /* =====================================================
+           MAIN PAGE 3D RIPPLE CLICK EFFECT
+        ===================================================== */
+        .click-ripple {
+            position: fixed;
+            border-radius: 50%;
+            background: radial-gradient(circle, var(--da) 0%, transparent 70%);
+            pointer-events: none;
+            z-index: 9999;
+            transform: scale(0);
+            opacity: 0.35;
+            animation: rippleExpand 0.6s cubic-bezier(0.22,1,0.36,1) forwards;
+        }
+        @keyframes rippleExpand {
+            0%   { transform: scale(0); opacity: 0.35; }
+            100% { transform: scale(1); opacity: 0; }
+        }
+
+        /* =====================================================================
+           ★★★ 3D UPGRADE LAYER ★★★
+           Everything below is scoped to the sidebar / dock / floating player,
+           so the tab pages loaded into #contentFrame are not affected.
+        ===================================================================== */
+        :root { --sb-ease: cubic-bezier(.22,1,.36,1); }
+
+        /* ── Stage: slow ambient parallax on the background orbs ── */
+        .day-orb   { translate: calc(var(--pxo,0) * 1px) calc(var(--pyo,0) * 1px); transition: translate .5s ease-out; }
+        .day-orb-2 { translate: calc(var(--pxo,0) * -1px) calc(var(--pyo,0) * -1px); transition: translate .5s ease-out; }
+
+        /* ── Sidebar surface ── */
+        aside {
+            box-shadow:
+                6px 0 40px rgba(0,0,0,.65),
+                inset -1px 0 0 var(--db),
+                inset 0 0 90px var(--dg2);
+        }
+        aside > .sidebar-inner { position: relative; }
+
+        /* perspective grid "floor" at the foot of the sidebar */
+        .sb-floor { display: none; }
+        @media (min-width: 1024px) {
+            .sb-floor {
+                display: block; position: absolute; left: -25%; right: -25%; bottom: -6px; height: 190px;
+                background:
+                    linear-gradient(var(--db) 1px, transparent 1px) 0 0 / 100% 24px,
+                    linear-gradient(90deg, var(--db) 1px, transparent 1px) 0 0 / 30px 100%;
+                transform: perspective(260px) rotateX(64deg);
+                transform-origin: 50% 100%;
+                -webkit-mask-image: linear-gradient(to top, #000 10%, transparent 90%);
+                mask-image: linear-gradient(to top, #000 10%, transparent 90%);
+                opacity: .55; pointer-events: none; z-index: 0;
+                animation: floorGlide 6s linear infinite;
+            }
+        }
+        @keyframes floorGlide { from { background-position: 0 0, 0 0; } to { background-position: 0 24px, 0 0; } }
+
+        /* ── Desktop scroll container (replaces the old fixed layout) ── */
+        .sb-desktop { display: none; }
+        @media (min-width: 1024px) { .sb-desktop { display: flex; } }
+        .sb-scroll {
+            position: relative; z-index: 1; flex-direction: column; gap: 1rem;
+            height: 100%; min-height: 0; overflow-y: auto; overflow-x: hidden;
+            padding: 1.35rem 1.15rem 1.6rem;
+            scrollbar-width: thin; scrollbar-color: var(--da) transparent;
+        }
+        /* children keep their natural height; the column scrolls instead of squashing them */
+        .sb-scroll > * { flex-shrink: 0; }
+        body.day-3 aside .deco-corner-tr { top: 8px; right: 10px; }
+        .sb-scroll::-webkit-scrollbar { width: 3px; }
+        .sb-scroll::-webkit-scrollbar-thumb { background: var(--da); border-radius: 99px; }
+
+        /* staggered 3D entrance (plays once; items always end visible) */
+        @keyframes sbRise {
+            from { opacity: 0; transform: perspective(800px) translateY(22px) rotateX(-28deg) scale(.96); }
+            to   { opacity: 1; transform: perspective(800px) translateY(0) rotateX(0deg) scale(1); }
+        }
+        .sb-in { animation: sbRise .75s var(--sb-ease) backwards; animation-delay: calc(var(--i, 0) * 70ms + 120ms); }
+
+        /* ── Brand (extruded 3D lettering) ── */
+        .brand-title { transition: all .3s ease; }
+        .brand-3d {
+            text-shadow:
+                0 1px 0 rgba(0,0,0,.55), 0 2px 0 rgba(0,0,0,.5), 0 3px 0 rgba(0,0,0,.45),
+                0 4px 0 rgba(0,0,0,.4), 0 9px 14px rgba(0,0,0,.6), 0 0 26px var(--dg);
+        }
+        .brand-accent { color: var(--da); text-shadow: 0 1px 0 var(--da2), 0 2px 0 var(--da2), 0 3px 0 rgba(0,0,0,.5), 0 0 22px var(--da); }
+        .sb-head { display: flex; align-items: center; justify-content: space-between; gap: .6rem; }
+        .sb-brand { display: flex; align-items: center; gap: .65rem; min-width: 0; flex-wrap: wrap; }
+
+        /* ── Shared "glass slab" card ── */
+        .sb-card {
+            position: relative; border-radius: 1.25rem; border: 1px solid var(--db);
+            background:
+                linear-gradient(160deg, rgba(255,255,255,.07), rgba(255,255,255,.015) 45%, rgba(0,0,0,.18)),
+                var(--dc);
+            box-shadow:
+                inset 0 1px 0 rgba(255,255,255,.1), inset 0 -12px 24px rgba(0,0,0,.28),
+                0 2px 0 rgba(0,0,0,.55), 0 14px 26px -12px rgba(0,0,0,.85), 0 0 0 1px rgba(0,0,0,.4);
+        }
+
+        /* ── Tilt helper (driven by JS: --rx / --ry / --mx / --my) ── */
+        .sb-tilt {
+            transform: perspective(800px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));
+            transform-style: preserve-3d;
+            transition: transform .22s var(--sb-ease), box-shadow .25s ease;
+        }
+
+        /* ── Profile card ── */
+        .sb-profile { display: grid; grid-template-columns: auto 1fr; gap: .85rem 1rem; align-items: center; padding: 1rem; }
+        .sb-profile-info { min-width: 0; display: flex; flex-direction: column; gap: .35rem; }
+        .sb-username {
+            font-size: .82rem; font-weight: 900; letter-spacing: .08em; text-transform: uppercase; color: var(--da3);
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 0 12px var(--dg);
+        }
+        .sb-online { font-size: 9px; font-weight: 900; display: flex; align-items: center; gap: .3rem; }
+        .sb-bday-btn {
+            grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; gap: .4rem;
+            padding: .45rem .8rem; border-radius: .85rem; font-size: 9px; font-weight: 800; letter-spacing: .16em;
+            text-transform: uppercase; color: var(--da3); cursor: pointer;
+            background: linear-gradient(180deg, rgba(255,255,255,.08), rgba(0,0,0,.2)), var(--dg2);
+            border: 1px solid var(--db);
+            box-shadow: inset 0 1px 0 rgba(255,255,255,.12), 0 3px 0 rgba(0,0,0,.55), 0 8px 12px -6px rgba(0,0,0,.8);
+            transition: transform .15s ease, box-shadow .2s ease, background .2s ease;
+        }
+        .sb-bday-btn:hover { background: linear-gradient(180deg, rgba(255,255,255,.12), rgba(0,0,0,.12)), var(--dg); }
+        .sb-bday-btn:active { transform: translateY(2px); box-shadow: inset 0 1px 0 rgba(255,255,255,.1), 0 1px 0 rgba(0,0,0,.55); }
+
+        /* spinning conic ring + floating shadow around the avatar */
+        .avatar-3d { position: relative; padding: 5px; border-radius: 50%; flex-shrink: 0; }
+        .avatar-3d::before {
+            content: ''; position: absolute; inset: 0; border-radius: 50%;
+            background: conic-gradient(from 0deg, var(--da), transparent 28%, var(--da3) 52%, transparent 76%, var(--da));
+            -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 3px));
+                    mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 3px));
+            animation: ringSpin 6s linear infinite;
+        }
+        .avatar-3d::after {
+            content: ''; position: absolute; left: 14%; right: 14%; bottom: -13px; height: 12px; border-radius: 50%;
+            background: radial-gradient(ellipse, rgba(0,0,0,.75), transparent 70%); filter: blur(3px); z-index: -1;
+            animation: avatarShadow 4s ease-in-out infinite alternate;
+        }
+        @keyframes ringSpin { to { transform: rotate(360deg); } }
+        @keyframes avatarShadow { from { transform: scaleX(1); opacity: .9; } to { transform: scaleX(.82); opacity: .6; } }
+        .nav-profile-img {
+            display: block; width: 60px; height: 60px; border-radius: 50%; object-fit: cover; border: none;
+            box-shadow: 0 6px 14px rgba(0,0,0,.6), inset 0 0 0 1px rgba(255,255,255,.1);
+            transition: transform .3s ease;
+        }
+        @media (min-width: 1024px) { .nav-profile-img { width: 76px !important; height: 76px !important; } }
+        .avatar-3d:hover .nav-profile-img { transform: scale(1.04) translateZ(10px); }
+        .edit-badge {
+            position: absolute; bottom: 4px; right: 4px; background: var(--da); width: 22px; height: 22px; border-radius: 50%;
+            display: flex; align-items: center; justify-content: center; border: 2px solid #000;
+            box-shadow: 0 0 10px var(--dg), 0 3px 0 rgba(0,0,0,.5); z-index: 2;
+        }
+        #mobileProfileImg { box-shadow: 0 0 0 2px var(--dg), 0 4px 10px rgba(0,0,0,.6); }
+
+        /* weather chip as a small bevelled pill */
+        #jakartaWeather, #mobileWeatherChip {
+            background: linear-gradient(180deg, rgba(255,255,255,.06), rgba(0,0,0,.3)), rgba(0,0,0,.35);
+            border: 1px solid var(--db);
+            box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 2px 0 rgba(0,0,0,.5);
+        }
+
+        /* ── Menu (always visible) ── */
+        .sb-nav { display: flex; flex-direction: column; gap: .55rem; }
+        .sb-section-label { font-size: .55rem; font-weight: 900; letter-spacing: .3em; color: #475569; text-transform: uppercase; margin: .1rem 0 .05rem .4rem; }
+        .aside-divider { height: 1px; background: linear-gradient(90deg, transparent, var(--db), transparent); margin: .35rem 0; }
+
+        .btn-3d { transition: all .2s; border: 1px solid rgba(255,255,255,.05); }
+        .btn-3d:active { transform: translateY(2px) scale(.97); }
+
+        .nav-key {
+            --ty: 0px; --tz: 0px;
+            position: relative; display: flex; align-items: center; gap: .8rem; width: 100%;
+            padding: .6rem .8rem .6rem .65rem; border-radius: 1.05rem;
+            font-size: .7rem; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; text-align: left;
+            color: #94a3b8; cursor: pointer;
+            background:
+                linear-gradient(180deg, rgba(255,255,255,.075), rgba(255,255,255,.02) 55%, rgba(0,0,0,.2)),
+                rgba(8,12,22,.72);
+            border: 1px solid rgba(255,255,255,.07);
+            box-shadow:
+                inset 0 1px 0 rgba(255,255,255,.12), inset 0 -2px 0 rgba(0,0,0,.4),
+                0 4px 0 rgba(0,0,0,.6), 0 12px 18px -8px rgba(0,0,0,.8);
+            transform: perspective(700px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg)) translateY(var(--ty)) translateZ(var(--tz));
+            transform-style: preserve-3d;
+            transition: transform .2s var(--sb-ease), box-shadow .25s ease, color .2s ease, background .25s ease, border-color .25s ease;
+        }
+        /* pointer-following glare */
+        .nav-key::before {
+            content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0;
+            background: radial-gradient(170px circle at var(--mx,50%) var(--my,50%), rgba(255,255,255,.17), transparent 62%);
+            transition: opacity .25s ease;
+        }
+        .nav-key:hover::before { opacity: 1; }
+        .nav-key:hover {
+            --ty: -2px; --tz: 12px; color: #fff; border-color: var(--db);
+            box-shadow:
+                inset 0 1px 0 rgba(255,255,255,.16), inset 0 -2px 0 rgba(0,0,0,.4),
+                0 6px 0 rgba(0,0,0,.6), 0 18px 28px -10px var(--da);
+        }
+        .nav-key:active {
+            --ty: 3px; --tz: 0px;
+            box-shadow: inset 0 1px 0 rgba(255,255,255,.1), inset 0 -1px 0 rgba(0,0,0,.4), 0 1px 0 rgba(0,0,0,.6), 0 4px 8px -4px rgba(0,0,0,.8);
+        }
+        .nav-key:focus-visible, .sp-ctrl:focus-visible, .ctrl-btn:focus-visible, .sb-collapse-btn:focus-visible, .dock-item:focus-visible {
+            outline: 2px solid var(--da3); outline-offset: 2px;
+        }
+        .nk-rail {
+            position: absolute; left: 0; top: 18%; bottom: 18%; width: 3px; border-radius: 0 3px 3px 0;
+            background: var(--da); box-shadow: 0 0 10px var(--da); transform: scaleY(0); transition: transform .25s ease;
+        }
+        .nk-icon {
+            position: relative; flex: 0 0 auto; width: 2.25rem; height: 2.25rem; display: grid; place-items: center;
+            font-size: 1.05rem; border-radius: .8rem;
+            background: linear-gradient(145deg, rgba(255,255,255,.12), rgba(255,255,255,.02)), rgba(0,0,0,.35);
+            border: 1px solid rgba(255,255,255,.08);
+            box-shadow: inset 0 1px 0 rgba(255,255,255,.18), 0 3px 0 rgba(0,0,0,.55), 0 6px 10px -3px rgba(0,0,0,.7);
+            transform: translateZ(16px);
+            transition: transform .25s var(--sb-ease), background .25s ease, box-shadow .25s ease, border-color .25s ease;
+        }
+        .nk-icon > span { filter: drop-shadow(0 2px 2px rgba(0,0,0,.55)); line-height: 1; }
+        .nk-text { flex: 1; min-width: 0; white-space: nowrap; transform: translateZ(8px); }
+        .nk-chev { font-size: 1rem; line-height: 1; color: var(--da3); opacity: .35; transition: transform .25s ease, opacity .25s ease; }
+        .nav-key:hover .nk-icon { transform: translateZ(26px) scale(1.08) rotate(-5deg); }
+        .nav-key:hover .nk-chev { transform: translateX(3px); opacity: .9; }
+
+        /* active tab = raised accent key with coloured edge */
+        .tab-active { font-weight: 900; text-shadow: 0 0 8px var(--dg); }
+        .nav-key.tab-active {
+            color: var(--da3); border-color: var(--da);
+            background:
+                var(--tab-stripe, linear-gradient(transparent, transparent)),
+                linear-gradient(135deg, var(--dg) 0%, var(--dg2) 100%),
+                linear-gradient(180deg, rgba(255,255,255,.1), rgba(0,0,0,.2)),
+                rgba(8,12,22,.9);
+            box-shadow:
+                inset 0 1px 0 rgba(255,255,255,.22), inset 0 0 22px var(--dg), var(--tab-glow, 0 0 0 transparent),
+                0 4px 0 var(--da2), 0 14px 24px -8px var(--da);
+        }
+        .nav-key.tab-active .nk-rail { transform: scaleY(1); }
+        .nav-key.tab-active .nk-chev { opacity: 1; }
+        .nav-key.tab-active .nk-icon {
+            background: linear-gradient(145deg, var(--da3), var(--da2)); border-color: var(--da3);
+            box-shadow: inset 0 1px 0 rgba(255,255,255,.45), 0 3px 0 rgba(0,0,0,.5), 0 0 18px var(--dg), 0 8px 14px -4px var(--da);
+        }
+        .nav-key.tab-active::after {
+            content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+            background: linear-gradient(110deg, transparent 35%, rgba(255,255,255,.2) 50%, transparent 65%) 200% 0 / 250% 100% no-repeat;
+            animation: keySheen 4.5s ease-in-out infinite;
+        }
+        @keyframes keySheen { 0%, 55% { background-position: 200% 0; } 100% { background-position: -100% 0; } }
+        body.day-3 { --tab-stripe: repeating-linear-gradient(45deg, var(--dg), var(--dg) 3px, transparent 3px, transparent 8px); }
+        body.day-4 { --tab-glow: 0 0 20px var(--dg); }
+
+        /* primary key: "Main Menu" */
+        .main-menu-btn { color: var(--da3); }
+        .nav-key--primary {
+            background: linear-gradient(180deg, rgba(255,255,255,.13), rgba(0,0,0,.14)), var(--dg);
+            border-color: var(--db); color: var(--da3); font-weight: 900;
+        }
+        .nav-key--primary .nk-icon { background: linear-gradient(145deg, var(--da3), var(--da2)); border-color: var(--da3); }
+
+        .tdlid-link { color: var(--da3); border: 1px solid var(--db); transition: all .2s; }
+        .tdlid-link:hover { background: var(--dg2); }
+        .online-dot { background: var(--da) !important; box-shadow: 0 0 5px var(--da); }
+        .online-text { color: var(--da3) !important; }
+
+        /* collapse button (manual — the menu never hides on its own) */
+        .sb-collapse-btn {
+            flex: 0 0 auto; width: 1.9rem; height: 1.9rem; border-radius: .65rem; display: grid; place-items: center;
+            font-size: 1.1rem; line-height: 1; font-weight: 900; color: var(--da3); cursor: pointer;
+            background: linear-gradient(180deg, rgba(255,255,255,.1), rgba(0,0,0,.25)), rgba(8,12,22,.8);
+            border: 1px solid var(--db);
+            box-shadow: inset 0 1px 0 rgba(255,255,255,.14), 0 3px 0 rgba(0,0,0,.6), 0 6px 10px -4px rgba(0,0,0,.8);
+            transition: transform .15s ease, box-shadow .2s ease, color .2s ease;
+        }
+        .sb-collapse-btn:hover { color: #fff; box-shadow: inset 0 1px 0 rgba(255,255,255,.18), 0 3px 0 rgba(0,0,0,.6), 0 8px 16px -4px var(--da); }
+        .sb-collapse-btn:active { transform: translateY(2px); box-shadow: inset 0 1px 0 rgba(255,255,255,.1), 0 1px 0 rgba(0,0,0,.6); }
+        #sidebarToggleTab {
+            background: linear-gradient(180deg, var(--da), var(--da2));
+            box-shadow: 4px 0 18px var(--dg), 0 0 0 1px var(--db), inset 0 1px 0 rgba(255,255,255,.3);
+        }
+
+        /* ── Music card in the sidebar ── */
+        .sb-player { display: flex; flex-direction: column; gap: .65rem; padding: .85rem .9rem .9rem; }
+        .sp-row { display: flex; align-items: center; gap: .75rem; }
+        .vinyl {
+            position: relative; flex: 0 0 auto; width: 2.9rem; height: 2.9rem; border-radius: 50%;
+            background: conic-gradient(from 30deg, #1a1f2b, #2d3647 12%, #11141b 25%, #252d3c 40%, #0d1016 55%, #2d3647 70%, #11141b 85%, #1a1f2b);
+            box-shadow: 0 0 0 2px rgba(0,0,0,.6), 0 7px 12px rgba(0,0,0,.7), inset 0 0 0 1px rgba(255,255,255,.08);
+            animation: vinylSpin 3.2s linear infinite; animation-play-state: paused;
+        }
+        .vinyl::before { content: ''; position: absolute; inset: 0; margin: auto; width: 36%; height: 36%; border-radius: 50%;
+            background: radial-gradient(circle at 35% 30%, var(--da3), var(--da2)); box-shadow: 0 0 10px var(--dg); }
+        .vinyl::after { content: ''; position: absolute; inset: 0; margin: auto; width: 8%; height: 8%; border-radius: 50%; background: #05070b; }
+        body.bgm-playing .vinyl { animation-play-state: running; }
+        @keyframes vinylSpin { to { transform: rotate(360deg); } }
+        .sb-player .sp-info { display: flex; flex-direction: column; gap: .3rem; flex: 1; min-width: 0; }
+        .sidebar-player .sp-title, .sp-title {
+            font-size: .66rem; font-weight: 800; letter-spacing: .04em; color: var(--da3);
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        }
+        .sp-progress { height: 5px; border-radius: 99px; background: rgba(255,255,255,.08); box-shadow: inset 0 1px 2px rgba(0,0,0,.7); cursor: pointer; overflow: hidden; }
+        .sp-progress > i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--da2), var(--da3)); box-shadow: 0 0 8px var(--da); transition: width .3s linear; }
+        .sp-controls { display: flex; align-items: center; justify-content: center; gap: .7rem; }
+        .sp-ctrl {
+            width: 2rem; height: 2rem; border-radius: 50%; flex-shrink: 0; display: flex; align-items: center; justify-content: center;
+            cursor: pointer; color: #cbd5e1;
+            background: linear-gradient(180deg, rgba(255,255,255,.1), rgba(0,0,0,.25)), rgba(8,12,22,.8);
+            border: 1px solid rgba(255,255,255,.08);
+            box-shadow: inset 0 1px 0 rgba(255,255,255,.15), 0 3px 0 rgba(0,0,0,.6), 0 7px 10px -3px rgba(0,0,0,.7);
+            transition: transform .15s ease, box-shadow .2s ease, color .2s ease;
+        }
+        .sp-ctrl svg { width: .9rem; height: .9rem; fill: currentColor; }
+        .sp-ctrl:hover { color: var(--da3); }
+        .sp-ctrl:active { transform: translateY(2px); box-shadow: inset 0 1px 0 rgba(255,255,255,.1), 0 1px 0 rgba(0,0,0,.6); }
+        .sp-ctrl.sp-main {
+            width: 2.6rem; height: 2.6rem; color: #fff; border-color: var(--da3);
+            background: linear-gradient(145deg, var(--da3), var(--da2));
+            box-shadow: inset 0 1px 0 rgba(255,255,255,.4), 0 4px 0 rgba(0,0,0,.55), 0 10px 18px -4px var(--da);
+        }
+        .sp-ctrl.sp-main svg { width: 1.05rem; height: 1.05rem; }
+
+        /* equalizer bars (shared by every player UI) */
+        .sp-eq { display: inline-flex; align-items: flex-end; gap: 2px; height: 12px; flex-shrink: 0; }
+        .sp-eq i { display: block; width: 2px; background: var(--da); border-radius: 1px; height: 3px; transition: height .2s ease; }
+        .sp-eq.is-playing i { animation: eqBounce .9s ease-in-out infinite; }
+        .sp-eq.is-playing i:nth-child(2) { animation-delay: .15s; }
+        .sp-eq.is-playing i:nth-child(3) { animation-delay: .3s; }
+        @keyframes eqBounce { 0%,100% { height: 3px; } 50% { height: 11px; } }
+
+        /* ── Floating player (bottom-right): glossy 3D pill ── */
+        .player-bar {
+            background: linear-gradient(180deg, rgba(255,255,255,.09), rgba(255,255,255,.01) 50%, rgba(0,0,0,.2)), var(--dc, rgba(10,11,17,.9));
+            box-shadow:
+                inset 0 1px 0 rgba(255,255,255,.14), inset 0 -2px 0 rgba(0,0,0,.35),
+                0 4px 0 rgba(0,0,0,.6), 0 16px 32px rgba(0,0,0,.6), 0 0 26px -8px var(--da);
+        }
+        .ctrl-btn {
+            background: linear-gradient(180deg, rgba(255,255,255,.08), rgba(0,0,0,.2));
+            box-shadow: inset 0 1px 0 rgba(255,255,255,.12), 0 2px 0 rgba(0,0,0,.55);
+        }
+        .ctrl-btn:active { transform: translateY(2px); box-shadow: none; }
+        .ctrl-btn.main-ctrl {
+            width: 2.1rem; height: 2.1rem; color: #fff; background: linear-gradient(145deg, var(--da3), var(--da2));
+            box-shadow: inset 0 1px 0 rgba(255,255,255,.4), 0 3px 0 rgba(0,0,0,.55), 0 8px 14px -4px var(--da);
+        }
+        .playlist-dropdown { box-shadow: 0 16px 36px rgba(0,0,0,.75), 0 0 24px -8px var(--da); }
+
+        /* ── Logout + timer foot ── */
+        .sb-foot { display: flex; flex-direction: column; gap: .6rem; }
+        .sb-logout {
+            display: flex; align-items: center; justify-content: center; gap: .4rem; padding: .65rem 1rem;
+            font-size: 10px; font-weight: 900; letter-spacing: .12em; text-transform: uppercase; cursor: pointer;
+            color: #fb7185; border-radius: 1rem;
+            background: linear-gradient(180deg, rgba(255,255,255,.07), rgba(0,0,0,.2)), rgba(225,29,72,.12);
+            border: 1px solid rgba(244,63,94,.3);
+            box-shadow: inset 0 1px 0 rgba(255,255,255,.1), 0 3px 0 rgba(0,0,0,.6), 0 10px 16px -8px rgba(0,0,0,.8);
+            transition: transform .15s ease, box-shadow .2s ease, background .2s ease;
+        }
+        .sb-logout:hover { background: linear-gradient(180deg, rgba(255,255,255,.09), rgba(0,0,0,.15)), rgba(225,29,72,.22); }
+        .sb-logout:active { transform: translateY(2px); box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 1px 0 rgba(0,0,0,.6); }
+        .timer-wrapper {
+            background: linear-gradient(180deg, rgba(255,255,255,.04), rgba(0,0,0,.25)), rgba(0,0,0,.3);
+            box-shadow: inset 0 1px 0 rgba(255,255,255,.06), 0 2px 0 rgba(0,0,0,.5);
+        }
+        #onlineUsersPanel { box-shadow: 0 0 0 1px var(--db), 0 2px 0 rgba(0,0,0,.55), 0 14px 24px -12px rgba(0,0,0,.85), inset 0 1px 0 rgba(255,255,255,.08), inset 0 0 22px var(--dg2); margin-bottom: 0; }
+        .tdlid-link { background: linear-gradient(180deg, rgba(255,255,255,.06), rgba(0,0,0,.2)), rgba(255,255,255,.02);
+            border-radius: 1rem; box-shadow: inset 0 1px 0 rgba(255,255,255,.1), 0 3px 0 rgba(0,0,0,.55), 0 10px 16px -8px rgba(0,0,0,.8); }
+        .tdlid-link:active { transform: translateY(2px); }
+
+        /* ── Mobile header polish ── */
+        #mobileHeader { box-shadow: 0 6px 22px rgba(0,0,0,.6), 0 0 30px var(--dg2), inset 0 -1px 0 var(--db), inset 0 1px 0 rgba(255,255,255,.05); }
+
+        /* ── Mobile bottom dock: 3D bubbles, active one floats up ── */
+        .mobile-bottom-nav { align-items: flex-end !important; gap: 1px; padding-left: .35rem !important; padding-right: .35rem !important;
+            box-shadow: 0 -4px 24px rgba(0,0,0,.6), 0 14px 30px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.08) !important; }
+        .dock-item {
+            flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: .22rem; color: #64748b;
+            transition: transform .3s var(--sb-ease), color .2s ease; text-decoration: none;
+        }
+        .dock-ico {
+            width: 1.95rem; height: 1.95rem; display: grid; place-items: center; font-size: 1.02rem; line-height: 1; border-radius: .75rem;
+            background: linear-gradient(145deg, rgba(255,255,255,.1), rgba(255,255,255,.02)), rgba(0,0,0,.35);
+            border: 1px solid rgba(255,255,255,.07);
+            box-shadow: inset 0 1px 0 rgba(255,255,255,.14), 0 3px 0 rgba(0,0,0,.55), 0 6px 8px -3px rgba(0,0,0,.7);
+            transition: transform .2s var(--sb-ease), background .25s ease, box-shadow .25s ease;
+        }
+        .dock-lbl { font-size: 7.5px; font-weight: 800; line-height: 1.05; text-align: center; letter-spacing: .02em; max-width: 100%; }
+        .dock-item:active .dock-ico { transform: translateY(2px); box-shadow: inset 0 1px 0 rgba(255,255,255,.1), 0 1px 0 rgba(0,0,0,.55); }
+        .dock-item.mobile-tab-active { transform: translateY(-7px); }
+        .dock-item.mobile-tab-active .dock-ico {
+            background: linear-gradient(145deg, var(--da3), var(--da2)); border-color: var(--da3);
+            box-shadow: inset 0 1px 0 rgba(255,255,255,.4), 0 3px 0 rgba(0,0,0,.5), 0 10px 16px -4px var(--da);
+        }
+        .mobile-tab-active { color: var(--da) !important; font-weight: 900; text-shadow: 0 0 8px var(--dg); }
+        @media (max-width: 359px) { .dock-ico { width: 1.6rem; height: 1.6rem; font-size: .88rem; } }
+
+        /* ── Modal: 3D pop-in ── */
+        #profileCustomModal > div { animation: modalPop .5s var(--sb-ease) both; transform-origin: 50% 60%; }
+        @keyframes modalPop { from { opacity: 0; transform: perspective(900px) rotateX(14deg) translateY(24px) scale(.95); } to { opacity: 1; transform: none; } }
+
+        /* ── Mobile: header container must be full width (inner wrapper used a fixed 20rem) ── */
+        @media (max-width: 1023px) {
+            aside > .sidebar-inner { width: 100%; min-width: 0; }
+        }
+
+        /* ── Respect reduced-motion preferences ── */
+        @media (prefers-reduced-motion: reduce) {
+            .sb-in, .avatar-3d::before, .avatar-3d::after, .vinyl, .sb-floor, .nav-key.tab-active::after { animation: none !important; }
+            .sb-tilt, .nav-key { transition: none; }
+        }
+    </style>
+
+    <!-- TEI Workspace Layer v1.0.1 (2026-12-03) -->
+    <link rel="stylesheet" href="tei-workspace.css?v=1.0.1">
+    <script src="tei-workspace.js?v=1.0.1" defer></script>
+</head>
+
+<body class="flex flex-col lg:flex-row min-h-screen">
+
+<!-- Ambient orbs -->
+<div class="day-orb"></div>
+<div class="day-orb-2" style="background:radial-gradient(circle, var(--dg2) 0%, transparent 70%);"></div>
+
+<!-- ── Sidebar collapse helpers ── -->
+<div id="sidebarEdgeLine"></div>
+<div id="sidebarToggleTab">
+    <span class="tab-chevron">▶</span>
+    <span class="tab-label">Menu</span>
+</div>
+
+<!-- =====================================================
+     ASIDE / SIDEBAR
+===================================================== -->
+<aside id="mainAside" class="w-full lg:w-80 lg:h-screen border-b lg:border-b-0 backdrop-blur-2xl sticky top-0 z-[1000] flex-shrink-0">
+
+    <!-- sidebar inner: fixed-width container so content doesn't shrink -->
+    <div class="sidebar-inner">
+
+        <!-- 요일별 장식 -->
+        <div class="deco-lines lg:block hidden">
+            <span></span><span></span><span></span>
+        </div>
+        <div class="deco-corner lg:block hidden"></div>
+        <div class="deco-corner-tr lg:block hidden"></div>
+        <div class="sb-floor" aria-hidden="true"></div>
+
+        <!-- MOBILE HEADER -->
+        <div id="mobileHeader" class="lg:hidden flex items-center justify-between w-full h-[65px] px-5 border-b border-white/5">
+            <div class="flex items-center gap-3">
+                <div id="mobileProfileImg"
+                     class="w-10 h-10 rounded-full overflow-hidden border bg-white/5 btn-3d relative cursor-pointer"
+                     style="border-color:var(--db)"
+                     onclick="openProfileImagePicker()"></div>
+                <div class="flex flex-col">
+                    <div class="flex items-center gap-2">
+                        <h1 class="brand-title text-lg text-white leading-none">Daily <span class="brand-accent">System</span></h1>
+                        <div class="day-badge" id="mobileDayBadge">
+                            <span class="day-dot"></span>
+                            <span id="mobileDayLabel">MON</span>
+                        </div>
+                    </div>
+
+                    <div id="mobileBirthdayAlert" class="hidden flex flex-col mt-0.5">
+                        <span class="text-[9px] font-black birthday-active flex items-center gap-1">🎂 HAPPY BIRTHDAY!</span>
+                        <span id="mobileBirthdayNames" class="text-[8px] font-bold text-white uppercase tracking-tight leading-tight"></span>
+                    </div>
+
+                    <div class="flex items-center gap-2 mt-1">
+                        <div id="mobileWeatherChip" class="flex items-center gap-1 px-1.5 py-0.5 rounded border">
+                            <span id="mobileWeatherIcon" class="text-[10px]">⏳</span>
+                            <span id="mobileWeatherTemp" class="text-[9px] font-black">--°C</span>
+                        </div>
+                        <span class="text-slate-600 text-[8px]">|</span>
+                        <span id="mobileUserName" class="text-[9px] font-black uppercase tracking-widest" style="color:var(--da3)">STAFF</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-3">
+                <button onclick="showAllStaffBirthdays()"
+                        class="relative p-2 rounded-xl border btn-3d"
+                        style="background:var(--dg2);border-color:var(--db)">
+                    <span class="text-lg">🎂</span>
+                    <div id="mobile-birthday-dot" class="hidden absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full border-2 border-slate-950 animate-pulse"
+                         style="background:var(--da)"></div>
+                </button>
+                <button onclick="logout()"
+                        class="p-2 bg-rose-600/10 rounded-xl border border-rose-500/20 text-rose-500 btn-3d">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none"
+                         stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+                        <polyline points="16 17 21 12 16 7"/>
+                        <line x1="21" y1="12" x2="9" y2="12"/>
+                    </svg>
+                </button>
+            </div>
+        </div>
+
+        <!-- DESKTOP SIDEBAR -->
+        <div class="sb-desktop sb-scroll" id="sbScroll">
+
+            <!-- Brand + Day badge + manual collapse -->
+            <div class="sb-head sb-in" style="--i:0">
+                <div class="sb-brand">
+                    <h1 class="brand-title brand-3d text-2xl text-white">Daily <span class="brand-accent">System</span></h1>
+                    <div class="day-badge" id="desktopDayBadge">
+                        <span class="day-dot"></span>
+                        <span id="desktopDayLabel">MON</span>
+                    </div>
+                </div>
+                <button type="button" id="sidebarCollapseBtn" class="sb-collapse-btn" title="Hide menu" aria-label="Hide menu">‹</button>
+            </div>
+
+            <!-- Profile card -->
+            <section class="sb-card sb-profile sb-tilt sb-in" data-tilt="3" style="--i:1">
+                <div id="navEmojiContainer"
+                     class="avatar-3d cursor-pointer relative group inline-block btn-3d"
+                     onclick="openProfileImagePicker()"></div>
+                <div class="sb-profile-info">
+                    <p id="desktopUser" class="sb-username"></p>
+                    <span class="sb-online online-text">
+                        <span class="w-1.5 h-1.5 rounded-full animate-pulse online-dot"></span> ONLINE
+                    </span>
+                    <div id="jakartaWeather" class="flex items-center gap-2 px-2.5 py-1 rounded-lg border w-fit">
+                        <span id="weatherIcon" class="text-sm">⏳</span>
+                        <span id="weatherTemp" class="text-[11px] font-black">--°C</span>
+                        <span class="text-[9px] text-slate-500 font-bold tracking-widest uppercase">JKT</span>
+                    </div>
+                    <div id="birthdayAlert" class="hidden flex flex-col">
+                        <span class="text-[10px] font-black birthday-active flex items-center gap-1">🎂 HAPPY BIRTHDAY!</span>
+                        <span id="birthdayNames" class="text-[9px] font-bold text-white uppercase tracking-widest mt-0.5"></span>
+                    </div>
+                </div>
+                <button type="button" onclick="showAllStaffBirthdays()" class="sb-bday-btn">
+                    <img src="images/gif/staff.gif" alt="birthday" class="w-6 h-6 object-contain"> Staff Birthdays
+                </button>
+            </section>
+
+            <!-- Menu — every tab is always visible -->
+            <nav class="sb-nav" id="sbNav" aria-label="Main menu">
+                <p class="sb-section-label sb-in" style="--i:2">Menu</p>
+
+                <button onclick="switchTab('dash')"      class="pc-tab-btn btn-3d nav-key sb-tilt sb-in" data-tilt="5" style="--i:3"><span class="nk-rail"></span><span class="nk-icon"><span>🏠</span></span><span class="nk-text">Dashboard</span><span class="nk-chev">›</span></button>
+                <button onclick="switchTab('work')"      class="pc-tab-btn btn-3d nav-key sb-tilt sb-in" data-tilt="5" style="--i:4"><span class="nk-rail"></span><span class="nk-icon"><span>📝</span></span><span class="nk-text">Work Report</span><span class="nk-chev">›</span></button>
+                <button onclick="switchTab('schedule')"  class="pc-tab-btn btn-3d nav-key sb-tilt sb-in" data-tilt="5" style="--i:5"><span class="nk-rail"></span><span class="nk-icon"><span>📅</span></span><span class="nk-text">Calendar</span><span class="nk-chev">›</span></button>
+                <button onclick="switchTab('vacation')"  class="pc-tab-btn btn-3d nav-key sb-tilt sb-in" data-tilt="5" style="--i:6"><span class="nk-rail"></span><span class="nk-icon"><span>✈️</span></span><span class="nk-text">Vacation</span><span class="nk-chev">›</span></button>
+                <button onclick="switchTab('statistic')" class="pc-tab-btn btn-3d nav-key sb-tilt sb-in" data-tilt="5" style="--i:7"><span class="nk-rail"></span><span class="nk-icon"><span>📈</span></span><span class="nk-text">Statistics</span><span class="nk-chev">›</span></button>
+                <button onclick="switchTab('setting')"   class="pc-tab-btn btn-3d nav-key sb-tilt sb-in" data-tilt="5" style="--i:8"><span class="nk-rail"></span><span class="nk-icon"><span>⚙️</span></span><span class="nk-text">Settings</span><span class="nk-chev">›</span></button>
+                <button onclick="switchTab('photos')"    class="pc-tab-btn btn-3d nav-key sb-tilt sb-in" data-tilt="5" style="--i:9"><span class="nk-rail"></span><span class="nk-icon"><span>📸</span></span><span class="nk-text">Staff Photos</span><span class="nk-chev">›</span></button>
+                <button onclick="switchTab('promo')"     class="pc-tab-btn btn-3d nav-key sb-tilt sb-in" data-tilt="5" style="--i:10"><span class="nk-rail"></span><span class="nk-icon"><span>📢</span></span><span class="nk-text">TEI Promo</span><span class="nk-chev">›</span></button>
+                <button onclick="switchTab('evnews')"    class="pc-tab-btn btn-3d nav-key sb-tilt sb-in" data-tilt="5" style="--i:11"><span class="nk-rail"></span><span class="nk-icon"><span>⚡</span></span><span class="nk-text">EV-News</span><span class="nk-chev">›</span></button>
+
+                <div class="aside-divider sb-in" style="--i:12"></div>
+
+                <button onclick="location.href='staff_main.html';"
+                        class="main-menu-btn nav-key nav-key--primary btn-3d sb-tilt sb-in" data-tilt="5" style="--i:13">
+                    <span class="nk-icon"><span>⬅️</span></span><span class="nk-text">Main Menu</span>
+                </button>
+            </nav>
+
+            <!-- Music card (synced with the floating player) -->
+            <section class="sb-card sb-player sidebar-player sb-in" id="sidebarPlayer" style="--i:13">
+                <div class="sp-row">
+                    <div class="vinyl" aria-hidden="true"></div>
+                    <div class="sp-info">
+                        <span class="js-track-title sp-title">Loading...</span>
+                        <span class="sp-eq"><i></i><i></i><i></i></span>
+                    </div>
+                </div>
+                <div class="sp-progress js-progress" title="Seek"><i class="js-progress-fill"></i></div>
+                <div class="sp-controls">
+                    <button class="sp-ctrl" onclick="prevTrack()" title="Previous Track" aria-label="Previous Track">
+                        <svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
+                    </button>
+                    <button class="sp-ctrl sp-main" onclick="togglePlayPause()" title="Play/Pause" aria-label="Play/Pause">
+                        <svg class="js-play-icon" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                        <svg class="js-pause-icon hidden" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+                    </button>
+                    <button class="sp-ctrl" onclick="nextTrack()" title="Next Track" aria-label="Next Track">
+                        <svg viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
+                    </button>
+                </div>
+            </section>
+
+            <!-- Online Staff Panel -->
+            <div id="onlineUsersPanel" class="sb-in" style="--i:14">
+                <div class="online-panel-header">
+                    <div class="online-panel-title">
+                        <span class="online-live-dot"></span>
+                        <span>CONNECTED NOW</span>
+                    </div>
+                    <span class="online-count-badge" id="onlineCountBadge">0</span>
+                </div>
+                <div id="onlineUsersList">
+                    <div class="online-empty">SCANNING...</div>
+                </div>
+            </div>
+
+            <!-- Timer + Logout -->
+            <div class="sb-foot sb-in" style="--i:15">
+                <div class="timer-wrapper">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none"
+                         stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="color:var(--da);flex-shrink:0">
+                        <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
+                    </svg>
+                    <span>Auto logout:</span>
+                    <span id="logout-timer">10:00</span>
+                </div>
+                <button type="button" onclick="logout()" class="sb-logout btn-3d">🖐️ Logout 🔓</button>
+            </div>
+
+            <!-- External -->
+            <div class="pt-4 sb-in" style="border-top:1px solid var(--db);--i:16">
+                <p class="text-[9px] text-slate-600 font-black tracking-[0.2em] uppercase mb-3 ml-2">External Portal</p>
+                <a href="https://tdlid.github.io" target="_blank"
+                   class="tdlid-link btn-3d flex items-center gap-3 px-5 py-4 text-[10px] font-black uppercase tracking-widest transition-colors">
+                    <span>🌐</span> TDLiD Homepage
+                </a>
+            </div>
+        </div>
+
+    </div><!-- /sidebar-inner -->
+</aside>
+
+<!-- =====================================================
+     MAIN CONTENT
+===================================================== -->
+<main class="flex-1 flex flex-col min-w-0 h-screen overflow-y-auto pb-28 lg:pb-0 p-4 lg:p-12">
+    <div class="max-w-[1300px] w-full mx-auto">
+        <div id="contentFrame" class="animate-fadeIn"></div>
+        <div id="footerContainer" class="mt-20 opacity-30"></div>
+    </div>
+</main>
+
+<!-- =====================================================
+     MOBILE BOTTOM NAV (3D dock)
+===================================================== -->
+<nav class="mobile-bottom-nav lg:hidden fixed bottom-5 left-5 right-5 glass-panel rounded-[2rem] px-2 py-3 z-[2000] flex justify-around items-center border shadow-2xl">
+    <button onclick="location.href='staff_main.html';" class="dock-item" style="color:var(--da3)">
+        <span class="dock-ico">⬅️</span><span class="dock-lbl font-black uppercase">Menu</span>
+    </button>
+
+    <div class="w-[1px] h-8 mx-0.5 self-center" style="background:var(--db)"></div>
+
+    <button onclick="switchTab('dash')"      class="mobile-tab-btn dock-item"><span class="dock-ico">🏠</span><span class="dock-lbl">HOME</span></button>
+    <button onclick="switchTab('work')"      class="mobile-tab-btn dock-item"><span class="dock-ico">📝</span><span class="dock-lbl">WORK</span></button>
+    <button onclick="switchTab('schedule')"  class="mobile-tab-btn dock-item"><span class="dock-ico">📅</span><span class="dock-lbl">CAL</span></button>
+    <button onclick="switchTab('vacation')"  class="mobile-tab-btn dock-item"><span class="dock-ico">🏖️</span><span class="dock-lbl">VAC</span></button>
+    <button onclick="switchTab('statistic')" class="mobile-tab-btn dock-item"><span class="dock-ico">📈</span><span class="dock-lbl">STAT</span></button>
+    <button onclick="switchTab('setting')"   class="mobile-tab-btn dock-item"><span class="dock-ico">⚙️</span><span class="dock-lbl">SET</span></button>
+    <button onclick="switchTab('photos')"    class="mobile-tab-btn dock-item"><span class="dock-ico">📸</span><span class="dock-lbl">PHOTO</span></button>
+    <button onclick="switchTab('promo')"     class="mobile-tab-btn dock-item"><span class="dock-ico">📢</span><span class="dock-lbl">TEI PROMO</span></button>
+    <button onclick="switchTab('evnews')"    class="mobile-tab-btn dock-item"><span class="dock-ico">⚡</span><span class="dock-lbl">EV NEWS</span></button>
+    <a href="https://tdlid.github.io" target="_blank" class="dock-item">
+        <span class="dock-ico">🌐</span><span class="dock-lbl font-bold">HOME</span>
+    </a>
+</nav>
+<!-- =====================================================
+     PROFILE MODAL
+===================================================== -->
+<div id="profileCustomModal" class="hidden fixed inset-0 z-[3000] flex items-center justify-center p-4 bg-black/90 backdrop-blur-xl">
+    <div class="w-full max-w-xl rounded-[2.5rem] overflow-hidden animate-fadeIn">
+        <div class="p-7 border-b flex justify-between items-center" style="border-color:var(--db)">
+            <h3 id="modalTitle" class="text-lg font-black uppercase tracking-widest italic">Identity Select</h3>
+            <button onclick="closeProfileModal()"
+                    class="w-10 h-10 flex items-center justify-center text-slate-400 text-3xl rounded-full transition-all">&times;</button>
+        </div>
+        <div id="modalBody" class="p-8 max-h-[60vh] overflow-y-auto no-scrollbar"></div>
+    </div>
+</div>
+
+<!-- =====================================================
+     BACKGROUND MUSIC — auto-playing floating player
+     (ported from index.html's bottom-right widget)
+===================================================== -->
+<audio id="bgmAudio" preload="auto"></audio>
+
+<div id="playerContainer" class="player-container">
+    <div id="playlistDropdown" class="playlist-dropdown hidden">
+        <div class="playlist-header-title">PLAYLIST</div>
+        <ul id="playlistItems" class="playlist-items"></ul>
+    </div>
+    <div class="player-bar sb-tilt" data-tilt="4">
+        <button class="track-info-btn" onclick="togglePlaylistMenu()" title="Show Playlist">
+            <span class="sp-eq"><i></i><i></i><i></i></span>
+            <span class="js-track-title current-track-title">Loading...</span>
+            <span id="playlistArrow" class="playlist-arrow">▲</span>
+        </button>
+        <div class="player-controls">
+            <button class="ctrl-btn" onclick="prevTrack()" title="Previous Track">
+                <svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
+            </button>
+            <button class="ctrl-btn main-ctrl" onclick="togglePlayPause()" title="Play/Pause">
+                <svg class="js-play-icon" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                <svg class="js-pause-icon hidden" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+            </button>
+            <button class="ctrl-btn" onclick="nextTrack()" title="Next Track">
+                <svg viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
+            </button>
+        </div>
+    </div>
+</div>
+<!-- =====================================================
+     SCRIPTS
+===================================================== -->
+<script>
+/* ── Day theme init ── */
+(function() {
+    const day = new Date().getDay();
+    document.body.classList.add('day-' + day);
+    const labels = {0:'SUN',1:'MON',2:'TUE',3:'WED',4:'THU',5:'FRI',6:'SAT'};
+    const lbl = labels[day] || 'MON';
+    document.addEventListener('DOMContentLoaded', () => {
+        ['desktopDayLabel','mobileDayLabel'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.textContent = lbl;
+        });
+
+        /* THU: star particles */
+        if (day === 4) {
+            for (let i = 0; i < 12; i++) {
+                const star = document.createElement('div');
+                star.className = 'star-particle';
+                star.style.cssText = `left:${Math.random()*100}%;top:${Math.random()*100}%;--dur:${6+Math.random()*8}s;opacity:${0.3+Math.random()*0.5};width:${1+Math.random()*2}px;height:${1+Math.random()*2}px;animation:starFloat var(--dur) ease-in-out infinite alternate;animation-delay:${Math.random()*5}s;`;
+                document.body.appendChild(star);
+            }
+            const style = document.createElement('style');
+            style.textContent = `@keyframes starFloat{0%{transform:translate(0,0) scale(1);opacity:0.3}50%{opacity:0.8}100%{transform:translate(${Math.random()>0.5?'':'-'}${10+Math.floor(Math.random()*20)}px,${Math.random()>0.5?'':'-'}${10+Math.floor(Math.random()*20)}px) scale(1.5);opacity:0.2}}`;
+            document.head.appendChild(style);
+        }
+
+        /* FRI: ember particles */
+        if (day === 5) {
+            for (let i = 0; i < 8; i++) {
+                const ember = document.createElement('div');
+                ember.className = 'ember-particle';
+                ember.style.cssText = `left:${10+Math.random()*30}%;bottom:${Math.random()*20}%;--dur:${3+Math.random()*4}s;--dx:${Math.random()>0.5?'':'-'}${10+Math.floor(Math.random()*30)}px;animation-delay:${Math.random()*3}s;background:${Math.random()>0.5?'#f59e0b':'#ef4444'};`;
+                document.body.appendChild(ember);
+            }
+        }
+    });
+})();
+
+/* ── Auth ── */
+const loggedInUser = sessionStorage.getItem('loggedInUser');
+if (!loggedInUser) { location.href = "index.html"; }
+
+/* ── Firebase ── */
+const firebaseConfig = {
+    apiKey: "AIzaSyD7AmDGW7b03SHjvnH5YyAx4yyaHR0qWZQ",
+    authDomain: "tdlid-dailyreport.firebaseapp.com",
+    databaseURL: "https://tdlid-dailyreport-default-rtdb.firebaseio.com",
+    projectId: "tdlid-dailyreport",
+    storageBucket: "tdlid-dailyreport.firebasestorage.app",
+    messagingSenderId: "922333077514",
+    appId: "1:922333077514:web:8914e5b06ac1f417707ff3",
+    measurementId: "G-1TVZQYHWDL"
+};
+if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+
+let dynamicApiKey = "";
+let cachedUsers = null;
+
+function preloadUsersData() {
+    db.ref('users').once('value', snap => { cachedUsers = snap.val(); }).catch(e => console.error("Pre-load error:", e));
+}
+preloadUsersData();
+
+db.ref('settings/config/GoogleCAPI').once('value').then(snap => {
+    dynamicApiKey = snap.val();
+}).catch(e => console.error("Key Load Error:", e));
+
+/* ── Profile images ── */
+const PROFILE_IMAGES = [
+    'image-001.webp','image-002.webp','image-003.webp','image-004.webp','image-005.webp',
+    'image-01.gif','image-02.gif','image-03.gif','image-04.gif','image-05.gif',
+    'image-06.gif','image-07.gif','image-08.gif','image-09.gif','image-10.gif',
+    'image-11.gif','image-12.gif','image-13.gif','image-14.gif','image-15.gif',
+    'image-16.gif','image-17.gif','image-18.gif','image-19.gif','image-20.gif',
+    'image-21.gif','image-22.gif','image-23.gif','image-24.gif','image-25.gif',
+    'image-26.gif','image-27.gif',
+    'image-01.jfif','image-02.jpg','image-03.webp','image-04.jfif','image-05.jpg',
+    'image-06.webp','image-07.jfif','image-08.jpg','image-09.jfif','image-10.jpg',
+    'image-11.jfif','image-12.jpg','image-13.jfif','image-14.jpg','image-15.jfif',
+    'image-16.jpg','image-17.jfif','image-18.jpg','image-19.jfif','image-20.jpg',
+    'image-21.jfif','image-22.jpg','image-23.jfif','Yuda.png'
+];
+
+/* ── Modal ── */
+window.openProfileModal = function(title, bodyHtml) {
+    const m = document.getElementById('profileCustomModal');
+    document.getElementById('modalTitle').innerText = title;
+    document.getElementById('modalBody').innerHTML = bodyHtml;
+    m.classList.remove('hidden');
+};
+window.closeProfileModal = () => document.getElementById('profileCustomModal').classList.add('hidden');
+
+/* ── Profile picker ── */
+let tempSelectedProfileImg = null;
+
+window.openProfileImagePicker = function() {
+    tempSelectedProfileImg = null;
+    let gridHtml = `<div class="grid grid-cols-3 sm:grid-cols-4 gap-4">`;
+    PROFILE_IMAGES.forEach(i => {
+        gridHtml += `<div onclick="selectProfileTemp(this,'${i}')" class="profile-opt group relative aspect-square cursor-pointer"><img src="images/profile/${i}" class="w-full h-full object-cover"></div>`;
+    });
+    gridHtml += `</div>`;
+    document.getElementById('modalBody').innerHTML = gridHtml;
+    const footerHtml = `<div class="modal-footer-btns px-8 pb-8"><button class="btn-modal-cancel btn-3d" onclick="closeProfileModal()">Cancel</button><button id="btnConfirmProfile" class="btn-modal-save btn-3d" onclick="confirmSaveProfile()" disabled>Save Identity</button></div>`;
+    const existingFooter = document.querySelector('.modal-footer-btns');
+    if (existingFooter) existingFooter.remove();
+    document.getElementById('modalBody').insertAdjacentHTML('afterend', footerHtml);
+    document.getElementById('modalTitle').innerText = 'Change Profile';
+    document.getElementById('profileCustomModal').classList.remove('hidden');
+};
+
+window.selectProfileTemp = function(element, fileName) {
+    document.querySelectorAll('.profile-opt').forEach(opt => opt.classList.remove('profile-option-active'));
+    element.classList.add('profile-option-active');
+    tempSelectedProfileImg = fileName;
+    const saveBtn = document.getElementById('btnConfirmProfile');
+    if (saveBtn) saveBtn.disabled = false;
+};
+
+window.confirmSaveProfile = function() {
+    if (!tempSelectedProfileImg) return;
+    const saveBtn = document.getElementById('btnConfirmProfile');
+    const originalText = saveBtn.innerText;
+    saveBtn.innerText = "SAVING..."; saveBtn.disabled = true;
+    db.ref('users/' + loggedInUser).update({
+        profileImg: tempSelectedProfileImg,
+        profileUpdatedAt: firebase.database.ServerValue.TIMESTAMP
+    }).then(() => closeProfileModal())
+    .catch(e => { alert("Save failed: " + e.message); saveBtn.innerText = originalText; saveBtn.disabled = false; });
+};
+
+window.saveStaffProfile = function(i) {
+    if (!confirm("Do you want to change?")) return;
+    db.ref('users/' + loggedInUser).update({
+        profileImg: i,
+        profileUpdatedAt: firebase.database.ServerValue.TIMESTAMP
+    }).then(() => { closeProfileModal(); alert("Your profile has changed."); })
+    .catch(e => alert("Save failed: " + e.message));
+};
+
+/* ── User profile sync ── */
+if (loggedInUser) {
+    document.getElementById('desktopUser').innerText = loggedInUser;
+    if (document.getElementById('mobileUserName')) document.getElementById('mobileUserName').innerText = loggedInUser;
+
+    db.ref('users/' + loggedInUser).on('value', snap => {
+        const ud = snap.val(); if (!ud) return;
+        const pi = ud.profileImg || 'image-001.webp';
+        const displayName = ud.displayName || loggedInUser;
+        const ec = document.getElementById('navEmojiContainer');
+        if (ec) ec.innerHTML = `<img src="images/profile/${pi}" class="nav-profile-img shadow-xl"><div class="edit-badge"><svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg></div>`;
+        const mpi = document.getElementById('mobileProfileImg');
+        if (mpi) {
+            mpi.style.position = 'relative';
+            mpi.innerHTML = `<img src="images/profile/${pi}" class="w-full h-full object-cover"><div style="position:absolute;bottom:0;right:0;width:14px;height:14px;background:var(--da);border-radius:50%;display:flex;align-items:center;justify-content:center;border:1.5px solid #000;font-size:8px;">✏️</div>`;
+        }
+        const du = document.getElementById('desktopUser'); if (du) du.innerText = displayName;
+        const mu = document.getElementById('mobileUserName'); if (mu) mu.innerText = displayName;
+    });
+}
+
+/* ── Birthday check ── */
+async function checkTodayBirthdays() {
+    const today = new Date();
+    const tMonthDay = `${String(today.getMonth()+1).padStart(2,'0')}-${String(today.getDate()).padStart(2,'0')}`;
+    const lunar = Lunar.fromDate(today);
+    const lMonthDay = `${String(lunar.getMonth()).padStart(2,'0')}-${String(lunar.getDay()).padStart(2,'0')}`;
+
+    const checkCache = () => {
+        if (!cachedUsers) return;
+        let birthdayMessages = [];
+        Object.keys(cachedUsers).forEach(id => {
+            const u = cachedUsers[id];
+            if (!u || !u.birthday) return;
+            const bMonthDay = u.birthday.substring(5);
+            const type = u.birthType || "Solar";
+            const bDateFull = u.birthday.replace(/-/g, '.');
+            const isSolarMatch = (type === "Solar" || type === "양력") && bMonthDay === tMonthDay;
+            const isLunarMatch = (type === "Lunar" || type === "음력") && bMonthDay === lMonthDay;
+            if (isSolarMatch || isLunarMatch) birthdayMessages.push(`${id}: ${bDateFull}`);
+        });
+        const alertBox  = document.getElementById('birthdayAlert');
+        const nameText  = document.getElementById('birthdayNames');
+        const mAlertBox = document.getElementById('mobileBirthdayAlert');
+        const mNameText = document.getElementById('mobileBirthdayNames');
+        const mobileDot = document.getElementById('mobile-birthday-dot');
+        if (birthdayMessages.length > 0) {
+            const namesHtml = birthdayMessages.join('<br>');
+            if (alertBox)  alertBox.classList.remove('hidden');
+            if (nameText)  nameText.innerHTML = namesHtml;
+            if (mAlertBox) mAlertBox.classList.remove('hidden');
+            if (mNameText) mNameText.innerHTML = namesHtml;
+            if (mobileDot) mobileDot.classList.remove('hidden');
+        }
+    };
+
+    if (cachedUsers) checkCache();
+    else db.ref('users').once('value', snap => { cachedUsers = snap.val(); checkCache(); });
+}
+
+checkTodayBirthdays();
+fetchJakartaWeather();
+
+/* =====================================================
+   ★ SIDEBAR (manual collapse only) ★
+   The menu is ALWAYS shown. It no longer hides by itself:
+   it folds away only when you press the ‹ button, and the
+   edge tab (or the button) brings it back.
+===================================================== */
+(function initSidebarCollapse() {
+    const aside       = document.getElementById('mainAside');
+    const toggleTab   = document.getElementById('sidebarToggleTab');
+    const edgeLine    = document.getElementById('sidebarEdgeLine');
+    const collapseBtn = document.getElementById('sidebarCollapseBtn');
+    let   collapsed   = false;
+
+    function isDesktop() { return window.innerWidth >= 1024; }
+
+    function collapseSidebar() {
+        if (!isDesktop() || collapsed) return;
+        collapsed = true;
+        aside.classList.add('sidebar-collapsed');
+        toggleTab.style.display = 'flex';
+        edgeLine.classList.add('visible');
+        requestAnimationFrame(() => toggleTab.classList.add('visible'));
+    }
+
+    function expandSidebar() {
+        if (!isDesktop() || !collapsed) return;
+        collapsed = false;
+        aside.classList.remove('sidebar-collapsed');
+        toggleTab.classList.remove('visible');
+        edgeLine.classList.remove('visible');
+        setTimeout(() => {
+            if (!collapsed) toggleTab.style.display = 'none';
+        }, 300);
+    }
+
+    if (collapseBtn) collapseBtn.addEventListener('click', collapseSidebar);
+    if (toggleTab)   toggleTab.addEventListener('click', expandSidebar);
+
+    /* Click ripple effect on main area */
+    const mainEl = document.querySelector('main');
+    if (mainEl) {
+        mainEl.addEventListener('click', (e) => {
+            if (!isDesktop()) return;
+            const ripple = document.createElement('div');
+            ripple.className = 'click-ripple';
+            const size = 120;
+            ripple.style.cssText = `width:${size}px;height:${size}px;top:${e.clientY - size/2}px;left:${e.clientX - size/2}px;`;
+            document.body.appendChild(ripple);
+            setTimeout(() => ripple.remove(), 650);
+        });
+    }
+
+    /* Restore on resize to mobile */
+    window.addEventListener('resize', () => {
+        if (!isDesktop()) {
+            aside.classList.remove('sidebar-collapsed');
+            toggleTab.style.display = 'none';
+            toggleTab.classList.remove('visible');
+            edgeLine.classList.remove('visible');
+            collapsed = false;
+        }
+    });
+})();
+
+
+/* ── Tab switcher ── */
+window.switchTab = function(t) {
+    if (typeof window._leavePageCleanup === 'function') {
+        window._leavePageCleanup();
+        window._leavePageCleanup = null;
+    }
+    const pB = document.querySelectorAll('.pc-tab-btn');
+    const mB = document.querySelectorAll('.mobile-tab-btn');
+    const tabMapping = {
+        dash: 'staff_dashboard.html', work: 'staff_report.html',
+        schedule: 'staff_calendar.html', vacation: 'staff_vacation.html',
+        statistic: 'staff_statistic.html', setting: 'staff_setting.html',
+        photos: 'staff_photos.html', promo: 'staff_promo.html', evnews: 'staff_evnews.html', all: 'staff_allatt.html'
+    };
+    const activeTab = tabMapping[t] ? t : 'dash';
+    pB.forEach(b => b.classList.remove('tab-active'));
+    mB.forEach(b => b.classList.remove('mobile-tab-active'));
+    const navIndex = { dash:0, work:1, schedule:2, vacation:3, statistic:4, setting:5, photos:6, promo:7, evnews:8 };
+    const i = navIndex[activeTab];
+    if (i !== undefined) {
+        if (pB[i]) pB[i].classList.add('tab-active');
+        if (mB[i]) mB[i].classList.add('mobile-tab-active');
+    }
+    pB.forEach(b => b.removeAttribute('aria-current'));
+    mB.forEach(b => b.removeAttribute('aria-current'));
+    if (i !== undefined) {
+        if (pB[i]) pB[i].setAttribute('aria-current', 'page');
+        if (mB[i]) mB[i].setAttribute('aria-current', 'page');
+    }
+    document.body.dataset.activeTab = activeTab;
+    loadHTML(tabMapping[activeTab]);
+};
+
+window.loadHTML = async function(u) {
+    try {
+        const f = document.getElementById('contentFrame');
+        if (!f) return;
+        f.innerHTML = `<div class="flex items-center justify-center h-64"><div class="w-10 h-10 border-4 rounded-full animate-spin day-spin"></div></div>`;
+        const r = await fetch(u);
+        const h = await r.text();
+        f.innerHTML = h;
+        setTimeout(() => {
+            const fc = document.getElementById('footerContainer');
+            if (fc && !fc.innerHTML) {
+                fetch('staff_footer.html').then(fr => { if (fr.ok) return fr.text(); })
+                .then(footerHtml => { if (footerHtml && fc) fc.innerHTML = footerHtml; });
+            }
+            try { executeScripts(f); } catch (scriptError) { console.error("Script execution error:", scriptError); }
+        }, 50);
+    } catch(e) {
+        console.error("Page load failed:", e);
+        const f = document.getElementById('contentFrame');
+        if (f) f.innerHTML = `<div class="p-10 glass-panel text-center font-black" style="color:var(--da)">PAGE NOT FOUND</div>`;
+    }
+};
+
+function executeScripts(con) {
+    if (!con) return;
+    con.querySelectorAll('script').forEach(os => {
+        const ns = document.createElement('script');
+        Array.from(os.attributes).forEach(at => ns.setAttribute(at.name, at.value));
+        if (os.src) { ns.src = os.src; ns.async = false; }
+        else { ns.textContent = os.textContent; }
+        document.head.appendChild(ns).parentNode.removeChild(ns);
+    });
+}
+
+/* ── Weather ── */
+async function fetchJakartaWeather() {
+    try {
+        const response = await fetch('https://api.open-meteo.com/v1/forecast?latitude=-6.2088&longitude=106.8456&current_weather=true');
+        const data = await response.json();
+        const weather = data.current_weather;
+        const temp = Math.round(weather.temperature);
+        const code = weather.weathercode;
+        let icon = '☀️';
+        if (code >= 1 && code <= 3) icon = '⛅';
+        else if (code >= 45 && code <= 48) icon = '☁️';
+        else if (code >= 51 && code <= 67) icon = '🌧️';
+        else if (code >= 95) icon = '⛈️';
+        if (document.getElementById('weatherTemp'))       document.getElementById('weatherTemp').innerText = `${temp}°C`;
+        if (document.getElementById('weatherIcon'))       document.getElementById('weatherIcon').innerText = icon;
+        if (document.getElementById('mobileWeatherTemp')) document.getElementById('mobileWeatherTemp').innerText = `${temp}°C`;
+        if (document.getElementById('mobileWeatherIcon')) document.getElementById('mobileWeatherIcon').innerText = icon;
+    } catch(e) { console.error("Weather load failed"); }
+}
+
+/* ── Show all staff birthdays ── */
+window.showAllStaffBirthdays = function() {
+    const renderList = (users) => {
+        if (!users) { openProfileModal('Staff Birthdays', '<div class="p-5 text-center text-slate-500">No staff data available.</div>'); return; }
+        let html = `<div class="space-y-3">`;
+        let hasBirthdayData = false;
+        const userList = Object.keys(users).map(key => ({ id: key, ...users[key] })).sort((a, b) => a.id.localeCompare(b.id));
+        userList.forEach(u => {
+            if (u && u.birthday) {
+                hasBirthdayData = true;
+                const bType = u.birthType || "Solar";
+                const bDate = u.birthday.replace(/-/g, '.');
+                const pImg = (typeof u.profileImg === 'string') ? u.profileImg : 'image-001.webp';
+                const imgSrc = pImg.includes('images/') ? pImg : `images/profile/${pImg}`;
+                html += `<div class="flex items-center justify-between p-3 rounded-2xl border transition-colors hover:opacity-90" style="background:var(--dg2);border-color:var(--db)">
+                    <div class="flex items-center gap-3">
+                        <img src="${imgSrc}" class="w-10 h-10 rounded-full object-cover shadow-sm" style="border:1px solid var(--db)" loading="lazy" onerror="this.src='https://ui-avatars.com/api/?name=${encodeURIComponent(u.id)}&background=0D8ABC&color=fff'">
+                        <div class="flex flex-col">
+                            <span class="text-xs font-black text-white uppercase leading-tight">${u.displayName || u.id}</span>
+                            <span class="text-[9px] text-slate-500 font-bold uppercase tracking-widest mt-0.5">${u.role || 'Staff'}</span>
+                        </div>
+                    </div>
+                    <div class="text-right">
+                        <div class="text-[9px] font-black uppercase tracking-widest italic mb-0.5" style="color:var(--da3)">${bType}</div>
+                        <div class="text-[11px] font-black text-slate-200 tracking-tighter">${bDate}</div>
+                    </div>
+                </div>`;
+            }
+        });
+        if (!hasBirthdayData) html += `<div class="p-5 text-center text-slate-500">No birthday records found.</div>`;
+        html += `</div>`;
+        openProfileModal('Staff Birthdays', html);
+    };
+
+    if (cachedUsers) renderList(cachedUsers);
+    else {
+        openProfileModal('Staff Birthdays', '<div class="flex justify-center p-10"><div class="animate-spin rounded-full h-8 w-8 border-b-2 day-spin"></div></div>');
+        db.ref('users').once('value', snap => { cachedUsers = snap.val(); renderList(cachedUsers); })
+        .catch(() => openProfileModal('Staff Birthdays', `<div class="p-5 text-center font-black" style="color:var(--da)">Failed to load data.</div>`));
+    }
+};
+
+/* ── renderBirthdayModal (compat) ── */
+function renderBirthdayModal() {
+    const users = cachedUsers;
+    let html = `<div class="space-y-3">`;
+    const userList = Object.keys(users).map(key => ({ id: key, ...users[key] })).sort((a, b) => a.id.localeCompare(b.id));
+    userList.forEach(u => {
+        if (u.birthday) {
+            const pImg = u.profileImg || 'image-001.webp';
+            const imgSrc = pImg.includes('/') ? pImg : `images/profile/${pImg}`;
+            html += `<div class="flex items-center justify-between p-3 rounded-2xl border" style="background:var(--dg2);border-color:var(--db)">
+                <div class="flex items-center gap-3">
+                    <img src="${imgSrc}" class="w-8 h-8 rounded-full object-cover" style="border:1px solid var(--db)" loading="lazy" onerror="this.src='https://ui-avatars.com/api/?name=${u.id}'">
+                    <div class="flex flex-col">
+                        <span class="text-xs font-black text-white uppercase">${u.displayName || u.id}</span>
+                        <span class="text-[10px] text-slate-400">${u.birthType || 'Solar'} ${u.birthday.replace(/-/g,'.')}</span>
+                    </div>
+                </div>
+                <span class="text-[18px]">🎂</span>
+            </div>`;
+        }
+    });
+    html += `</div>`;
+    openProfileModal('Staff Birthdays', html);
+}
+
+/* ── Online Staff Panel ── */
+(function initOnlineTracker() {
+    function formatElapsed(ms) {
+        const s = Math.floor(ms / 1000);
+        if (s < 60) return `${s}s ago`;
+        const m = Math.floor(s / 60);
+        if (m < 60) return `${m}m ago`;
+        return `${Math.floor(m/60)}h ago`;
+    }
+    function formatHHMM(ts) {
+        const d = new Date(ts);
+        return `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
+    }
+
+    function renderOnlinePanel(userList) {
+        const listEl  = document.getElementById('onlineUsersList');
+        const countEl = document.getElementById('onlineCountBadge');
+        if (!listEl) return;
+        const now = Date.now();
+        const online = userList.filter(u => u.online_sts === 'ON').sort((a, b) => (b.lastSeen || 0) - (a.lastSeen || 0));
+        if (countEl) countEl.textContent = online.length;
+        if (online.length === 0) { listEl.innerHTML = `<div class="online-empty">NO ACTIVE SESSIONS</div>`; return; }
+        listEl.innerHTML = online.map((u, i) => {
+            const lastSeen = u.lastSeen || now;
+            const elapsed  = now - lastSeen;
+            const timeStr  = elapsed < 120000 ? 'LIVE' : formatElapsed(elapsed);
+            const loginStr = u.loginTime ? formatHHMM(u.loginTime) : '—';
+            const imgSrc   = u.profileImg ? (u.profileImg.includes('/') ? u.profileImg : `images/profile/${u.profileImg}`) : `https://ui-avatars.com/api/?name=${encodeURIComponent(u.name || u.id)}&background=0D1A24&color=64748b&size=64`;
+            const isLive   = elapsed < 120000;
+            return `<div class="online-user-item" style="animation-delay:${i*0.05}s">
+                <img src="${imgSrc}" class="online-user-avatar" alt="${u.name || u.id}" onerror="this.src='https://ui-avatars.com/api/?name=${encodeURIComponent(u.name || u.id)}&background=0D1A24&color=64748b'">
+                <div class="flex flex-col flex-1 min-w-0">
+                    <span class="online-user-name">${u.displayName || u.name || u.id}</span>
+                    <span style="font-size:0.46rem;color:#475569;font-weight:700;letter-spacing:0.04em;text-transform:uppercase;">${u.role || 'Staff'} · IN ${loginStr}</span>
+                </div>
+                <div class="flex flex-col items-end gap-0.5">
+                    <span class="online-user-time">${timeStr}</span>
+                    ${isLive ? '<span class="online-live-dot"></span>' : ''}
+                </div>
+            </div>`;
+        }).join('');
+    }
+
+    function startOnlineListener() {
+        if (typeof db === 'undefined') { setTimeout(startOnlineListener, 500); return; }
+        db.ref('users').on('value', snap => {
+            const usersData = snap.val() || {};
+            const userList = Object.keys(usersData).map(uid => ({ id: uid, ...usersData[uid] }));
+            renderOnlinePanel(userList);
+        });
+    }
+    document.addEventListener('DOMContentLoaded', () => { setTimeout(startOnlineListener, 800); });
+})();
+
+/* ── Auto-logout timer ── */
+(function() {
+    const INACTIVE_TIMEOUT = 10 * 60 * 1000;
+    let remainingTime = INACTIVE_TIMEOUT;
+    let timerInterval = null;
+    let logoutTimeout = null;
+
+    function updateTimerUI() {
+        const timerEl = document.getElementById('logout-timer');
+        if (!timerEl) return;
+        const minutes = Math.floor(remainingTime / 60000);
+        const seconds = Math.floor((remainingTime % 60000) / 1000);
+        timerEl.textContent = `${String(minutes).padStart(2,'0')}:${String(seconds).padStart(2,'0')}`;
+        timerEl.style.color = remainingTime <= 60000 ? '#ef4444' : 'var(--da3)';
+    }
+
+    function resetInactivityTimer() {
+        remainingTime = INACTIVE_TIMEOUT;
+        updateTimerUI();
+        if (logoutTimeout) clearTimeout(logoutTimeout);
+        if (timerInterval) clearInterval(timerInterval);
+        timerInterval = setInterval(() => {
+            remainingTime -= 1000;
+            if (remainingTime <= 0) clearInterval(timerInterval);
+            updateTimerUI();
+        }, 1000);
+        logoutTimeout = setTimeout(() => {
+            if (typeof window.logout === 'function') {
+                const name = sessionStorage.getItem('loggedInUser') || localStorage.getItem('loggedInUser');
+                const finalizeLogout = () => {
+                    sessionStorage.clear();
+                    localStorage.removeItem('loggedInUser');
+                    firebase.auth().signOut().finally(() => { window.location.replace("index.html"); });
+                };
+                const dbRef = typeof database !== 'undefined' ? database : (typeof firebase !== 'undefined' ? firebase.database() : null);
+                if (name && dbRef) {
+                    dbRef.ref('users/' + name).update({ online_sts: 'OFF' }).then(finalizeLogout).catch(finalizeLogout);
+                } else finalizeLogout();
+            }
+        }, INACTIVE_TIMEOUT);
+    }
+
+    ['mousedown','mousemove','keypress','scroll','touchstart'].forEach(event => {
+        window.addEventListener(event, resetInactivityTimer, { passive: true });
+    });
+    document.addEventListener('DOMContentLoaded', () => { resetInactivityTimer(); });
+})();
+
+/* ── Browser close hook ── */
+function setupDisconnectHook() {
+    const name  = sessionStorage.getItem('loggedInUser') || localStorage.getItem('loggedInUser');
+    const dbRef = typeof database !== 'undefined' ? database : (typeof firebase !== 'undefined' ? firebase.database() : null);
+    if (name && dbRef) {
+        dbRef.ref('users/' + name + '/online_sts').onDisconnect().set('OFF');
+    }
+}
+document.addEventListener('DOMContentLoaded', () => { setTimeout(setupDisconnectHook, 1000); });
+
+/* ── Logout ── */
+window.logout = function() {
+    if (!confirm("Log out?")) return;
+    const name = sessionStorage.getItem('loggedInUser');
+    const doLogout = () => {
+        sessionStorage.clear();
+        localStorage.removeItem('loggedInUser');
+        firebase.auth().signOut().finally(() => { window.location.replace("index.html"); });
+    };
+    const dbRef = typeof database !== 'undefined' ? database : (typeof firebase !== 'undefined' ? firebase.database() : null);
+    if (name && dbRef) {
+        dbRef.ref('users/' + name).update({ online_sts: 'OFF' }).then(doLogout).catch(doLogout);
+    } else doLogout();
+};
+
+/* ── Init ── */
+document.addEventListener('DOMContentLoaded', () => {
+    const urlParams   = new URLSearchParams(window.location.search);
+    const tabParam    = urlParams.get('tab');
+    const initialPage = sessionStorage.getItem('targetPage');
+    sessionStorage.removeItem('targetPage');
+    setTimeout(() => {
+        if (tabParam) { switchTab(tabParam); }
+        else if (initialPage) {
+            if      (initialPage.includes('report'))    switchTab('work');
+            else if (initialPage.includes('calendar'))  switchTab('schedule');
+            else if (initialPage.includes('vacation'))  switchTab('vacation');
+            else if (initialPage.includes('statistic')) switchTab('statistic');
+            else if (initialPage.includes('photos'))    switchTab('photos');
+            else if (initialPage.includes('promo'))     switchTab('promo');
+            else if (initialPage.includes('evnews'))    switchTab('evnews');
+            else if (initialPage.includes('setting'))   switchTab('setting');
+            else switchTab('dash');
+        } else { switchTab('dash'); }
+    }, 200);
+});
+
+
+/* ── 3D interaction layer ──
+   Pointer tilt + glare on the sidebar keys/cards and a soft parallax on the
+   background orbs. Desktop (hover + fine pointer) only, and skipped entirely
+   when the OS asks for reduced motion. Touch devices keep the press effects
+   that are pure CSS. */
+(function init3DInteractions() {
+    const fine = window.matchMedia('(hover:hover) and (pointer:fine)');
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
+    if (!fine.matches || calm.matches) return;
+
+    let cur = null, pt = null, raf = 0, par = null, parRaf = 0;
+    const VARS = ['--rx', '--ry', '--mx', '--my'];
+    const reset = (el) => { if (el) VARS.forEach(v => el.style.removeProperty(v)); };
+
+    function paintTilt() {
+        raf = 0;
+        if (!cur || !pt) return;
+        const r = cur.getBoundingClientRect();
+        if (!r.width || !r.height) return;
+        const px = Math.min(1, Math.max(0, (pt.x - r.left) / r.width));
+        const py = Math.min(1, Math.max(0, (pt.y - r.top)  / r.height));
+        const m  = parseFloat(cur.dataset.tilt) || 6;
+        cur.style.setProperty('--ry', ((px - 0.5) *  2 * m).toFixed(2) + 'deg');
+        cur.style.setProperty('--rx', ((0.5 - py) *  2 * m).toFixed(2) + 'deg');
+        cur.style.setProperty('--mx', (px * 100).toFixed(1) + '%');
+        cur.style.setProperty('--my', (py * 100).toFixed(1) + '%');
+    }
+
+    function paintParallax() {
+        parRaf = 0;
+        if (!par) return;
+        document.body.style.setProperty('--pxo', ((par.x / window.innerWidth  - 0.5) * 36).toFixed(1));
+        document.body.style.setProperty('--pyo', ((par.y / window.innerHeight - 0.5) * 36).toFixed(1));
+    }
+
+    document.addEventListener('pointermove', (e) => {
+        if (e.pointerType === 'touch') return;
+        const el = e.target && e.target.closest ? e.target.closest('.sb-tilt') : null;
+        if (el !== cur) { reset(cur); cur = el; }
+        if (cur) { pt = { x: e.clientX, y: e.clientY }; if (!raf) raf = requestAnimationFrame(paintTilt); }
+        par = { x: e.clientX, y: e.clientY };
+        if (!parRaf) parRaf = requestAnimationFrame(paintParallax);
+    }, { passive: true });
+
+    document.documentElement.addEventListener('mouseleave', () => { reset(cur); cur = null; });
+})();
+
+/* ── Background music player (auto-play, floating + sidebar mini UIs) ── */
+(function initBgmPlayer() {
+    const bgm = document.getElementById('bgmAudio');
+    if (!bgm) return;
+
+    /* 요일별 곡 목록 — days: 0=일, 1=월, 2=화, 3=수, 4=목, 5=금, 6=토 */
+    const ALL_TRACKS = [
+        { title: "Monday - My Heart Will Go On",    src: "music/monday_My_Heart_Will_Go_On.mp3",  days: [1] },
+        { title: "Tuesday - Stay with me",          src: "music/tuesday_Stay_with_me.mp3",        days: [2] },
+        { title: "Wednesday - Farinelli",           src: "music/wednedsay_Farinelli.mp3",         days: [3] },
+        { title: "Thursday - Marriage of Figaro",   src: "music/thursday_Marriage_of_Figaro.mp3", days: [4] },
+        { title: "Chopin - Nocturne No. 20",        src: "music/Chopin_Nocturne_No_20.mp3",       days: [5, 6, 0] }
+    ];
+
+    /* 오늘 요일 (인도네시아 시간 기준, index.html과 동일). 테스트: staff.html?day=3 */
+    const _dp = new URLSearchParams(location.search).get('day');
+    const todayDow = (_dp !== null && /^[0-6]$/.test(_dp))
+        ? Number(_dp)
+        : new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Jakarta' })).getDay();
+
+    const playlist = ALL_TRACKS.filter(t => t.days.includes(todayDow));
+
+
+    let currentTrackIndex = 0;
+
+    const playlistDropdown = document.getElementById('playlistDropdown');
+    const playlistItemsEl  = document.getElementById('playlistItems');
+    const playlistArrow    = document.getElementById('playlistArrow');
+
+    /* Every play/pause icon, "now playing" equalizer, and track-title
+       label on the page (floating bar + sidebar full + sidebar mini)
+       shares these two sync helpers, so all three stay in lockstep
+       no matter which one the user actually clicked. */
+    function syncPlayIcons(isPlaying) {
+        document.querySelectorAll('.js-play-icon').forEach(el => el.classList.toggle('hidden', isPlaying));
+        document.querySelectorAll('.js-pause-icon').forEach(el => el.classList.toggle('hidden', !isPlaying));
+        document.querySelectorAll('.sp-eq').forEach(el => el.classList.toggle('is-playing', isPlaying));
+        document.body.classList.toggle('bgm-playing', isPlaying);   /* spins the vinyl */
+    }
+    function syncTrackTitle(title) {
+        document.querySelectorAll('.js-track-title').forEach(el => { el.textContent = title; });
+    }
+
+    function renderPlaylistUI() {
+        if (!playlistItemsEl) return;
+        playlistItemsEl.innerHTML = '';
+        playlist.forEach((track, idx) => {
+            const li = document.createElement('li');
+            li.className = `playlist-item ${idx === currentTrackIndex ? 'active' : ''}`;
+            li.innerHTML = `<span>${idx + 1}. ${track.title}</span>${idx === currentTrackIndex ? '<span>♬</span>' : ''}`;
+            li.onclick = (e) => { e.stopPropagation(); playTrack(idx); };
+            playlistItemsEl.appendChild(li);
+        });
+    }
+
+    function playTrack(index) {
+        currentTrackIndex = index;
+        const track = playlist[currentTrackIndex];
+        bgm.src = track.src;
+        syncTrackTitle(track.title);
+        document.querySelectorAll('.js-progress-fill').forEach(el => { el.style.width = '0%'; });
+        renderPlaylistUI();
+        bgm.play().catch(() => { syncTrackTitle('Click to play'); });
+    }
+
+    window.togglePlayPause = function() {
+        if (bgm.paused) { bgm.play().catch(() => {}); }
+        else { bgm.pause(); }
+    };
+    window.prevTrack = function() {
+        currentTrackIndex = (currentTrackIndex - 1 + playlist.length) % playlist.length;
+        playTrack(currentTrackIndex);
+    };
+    window.nextTrack = function() {
+        currentTrackIndex = (currentTrackIndex + 1) % playlist.length;
+        playTrack(currentTrackIndex);
+    };
+    bgm.addEventListener('ended', () => window.nextTrack());
+    bgm.addEventListener('play',  () => {
+        syncPlayIcons(true);
+        /* autoplay may have been blocked earlier ("Click to play"): restore the real title once playback starts */
+        const t = playlist[currentTrackIndex];
+        if (t) syncTrackTitle(t.title);
+    });
+    /* progress bar (sidebar card): fills while playing, click to seek */
+    bgm.addEventListener('timeupdate', () => {
+        if (!bgm.duration) return;
+        const pct = (bgm.currentTime / bgm.duration) * 100;
+        document.querySelectorAll('.js-progress-fill').forEach(el => { el.style.width = pct + '%'; });
+    });
+    document.querySelectorAll('.js-progress').forEach(bar => bar.addEventListener('click', (e) => {
+        if (!bgm.duration) return;
+        const r = bar.getBoundingClientRect();
+        bgm.currentTime = bgm.duration * Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
+    }));
+    bgm.addEventListener('pause', () => syncPlayIcons(false));
+
+    window.togglePlaylistMenu = function() {
+        if (!playlistDropdown) return;
+        const isHidden = playlistDropdown.classList.toggle('hidden');
+        if (playlistArrow) playlistArrow.style.transform = isHidden ? 'rotate(0deg)' : 'rotate(180deg)';
+    };
+    document.addEventListener('click', (e) => {
+        const container = document.getElementById('playerContainer');
+        if (container && !container.contains(e.target)) {
+            if (playlistDropdown) playlistDropdown.classList.add('hidden');
+            if (playlistArrow) playlistArrow.style.transform = 'rotate(0deg)';
+        }
+    });
+
+    function initPlayer() {
+        renderPlaylistUI();
+        playTrack(0);
+
+        const enableAudioOnInteraction = () => {
+            if (bgm.paused) { bgm.play().catch(() => {}); }
+            document.removeEventListener('click', enableAudioOnInteraction);
+            document.removeEventListener('keydown', enableAudioOnInteraction);
+            document.removeEventListener('touchstart', enableAudioOnInteraction);
+        };
+        document.addEventListener('click', enableAudioOnInteraction);
+        document.addEventListener('keydown', enableAudioOnInteraction);
+        document.addEventListener('touchstart', enableAudioOnInteraction);
+    }
+    document.addEventListener('DOMContentLoaded', initPlayer);
+})();
+</script>
+</body>
+</html>

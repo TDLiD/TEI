@@ -1,0 +1,1125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes">
+<meta name="theme-color" content="#05060d">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>TDLiD — Staff Portal</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=Noto+Serif+JP:wght@300;700&family=Cormorant+Garamond:ital,wght@0,300;0,700;1,400&family=DM+Serif+Display&family=Bungee&family=Inter:wght@400;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.8/dist/web/static/pretendard.css">
+
+<!-- Firebase -->
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
+
+<style>
+/* ══════════════════════════════════════════════════════════
+   ROOT
+══════════════════════════════════════════════════════════ */
+:root {
+  --anim-dur: 0.3s;
+}
+
+*, *::before, *::after {
+  margin: 0; padding: 0;
+  box-sizing: border-box;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html, body { width: 100%; height: 100%; overflow: hidden; }
+
+body {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  background: #05060d;
+  color: var(--text-primary, #fff);
+  transition: color 0.4s ease;
+}
+
+/* ══════════════════════════════════════════════════════════
+   BACKGROUND — 원본 해상도 및 비율을 그대로 유지하여 표시
+══════════════════════════════════════════════════════════ */
+#bg-photo-wrap { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+#bg-photo {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    object-fit: contain;
+    object-position: left center;
+}
+#bg-shade {
+  position: absolute; inset: 0;
+  background:
+    linear-gradient(180deg, rgba(2,3,8,0.6) 0%, rgba(2,3,8,0.2) 30%, rgba(2,3,8,0.3) 62%, rgba(2,3,8,0.7) 100%),
+    radial-gradient(ellipse 90% 70% at 50% 50%, transparent 35%, rgba(0,0,0,0.4) 100%);
+}
+#bg-grain {
+  position: absolute; inset: 0;
+  opacity: 0.03;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* ══════════════════════════════════════════════════════════
+   MARQUEE
+══════════════════════════════════════════════════════════ */
+#marquee-layer {
+  position: fixed;
+  left: 0; right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+  white-space: nowrap;
+  mix-blend-mode: screen;
+}
+.marquee-track {
+  display: inline-flex;
+  animation: marqueeScroll var(--marquee-dur, 26s) linear infinite;
+  will-change: transform;
+}
+.marquee-track span {
+  font-family: var(--font-display, 'Inter', sans-serif);
+  font-weight: 900;
+  font-size: clamp(2.6rem, 13vw, 6.5rem);
+  letter-spacing: 0.01em;
+  color: transparent;
+  -webkit-text-stroke: 1px var(--accent, #6366f1);
+  opacity: 0.22;
+  padding-right: clamp(2rem, 6vw, 4rem);
+  text-transform: uppercase;
+}
+@keyframes marqueeScroll {
+  from { transform: translateX(0); }
+  to   { transform: translateX(-50%); }
+}
+
+/* ══════════════════════════════════════════════════════════
+   TOP BAR
+══════════════════════════════════════════════════════════ */
+.top-bar {
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: clamp(0.7rem, 2.6vw, 1.1rem) clamp(1rem, 4vw, 1.6rem);
+  background: linear-gradient(180deg, rgba(2,3,8,0.55) 0%, transparent 100%);
+}
+
+.profile-pill { display: flex; align-items: center; gap: 0.55rem; min-width: 0; max-width: 58%; }
+
+.profile-img {
+  width: clamp(1.85rem, 7.5vw, 2.35rem);
+  height: clamp(1.85rem, 7.5vw, 2.35rem);
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+  border: 1.5px solid var(--accent, #6366f1);
+  box-shadow: 0 0 0 3px rgba(255,255,255,0.06);
+}
+
+.profile-name {
+  font-size: clamp(0.66rem, 2.6vw, 0.8rem);
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: rgba(255,255,255,0.85);
+  font-family: var(--font-ui, 'Pretendard', sans-serif);
+  letter-spacing: 0.01em;
+}
+
+.day-chip { display: flex; flex-direction: column; align-items: flex-end; gap: 0; flex-shrink: 0; }
+.chip-label {
+  font-size: clamp(0.5rem, 1.9vw, 0.62rem);
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--accent, #6366f1);
+  font-family: var(--font-display, 'Inter', sans-serif);
+  line-height: 1.3;
+}
+.chip-num {
+  font-size: clamp(1.05rem, 4.2vw, 1.4rem);
+  font-weight: 900;
+  line-height: 1;
+  color: rgba(255,255,255,0.92);
+  font-family: var(--font-display, 'Inter', sans-serif);
+}
+
+/* ══════════════════════════════════════════════════════════
+   CONTENT
+══════════════════════════════════════════════════════════ */
+.content-wrapper {
+  position: relative;
+  z-index: 10;
+  width: 100%;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(4.5rem, 12vw, 6rem) clamp(1.25rem, 6vw, 2rem) clamp(2.5rem, 8vw, 3.5rem);
+  overflow-y: auto;
+  scrollbar-width: none;
+  text-align: center;
+  gap: clamp(1.6rem, 5vw, 2.4rem);
+}
+.content-wrapper::-webkit-scrollbar { display: none; }
+
+.brand-header { animation: fadeSlideDown 0.6s cubic-bezier(0.22,1,0.36,1) both; }
+@keyframes fadeSlideDown { from { opacity: 0; transform: translateY(-14px); } to { opacity: 1; transform: translateY(0); } }
+
+.brand-name {
+  font-family: var(--font-display, 'Inter', sans-serif);
+  font-weight: 900;
+  font-size: clamp(1.55rem, 7vw, 2.5rem);
+  letter-spacing: 0.02em;
+  line-height: 1.05;
+  color: #fdfdfd;
+  text-transform: uppercase;
+}
+.brand-role {
+  margin-top: 0.5rem;
+  font-family: var(--font-ui, 'Pretendard', sans-serif);
+  font-size: clamp(0.6rem, 2.3vw, 0.72rem);
+  font-weight: 700;
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+  color: var(--accent, #6366f1);
+}
+.brand-sub {
+  margin-top: 0.65rem;
+  font-family: var(--font-ui, 'Pretendard', sans-serif);
+  font-size: clamp(0.58rem, 2.1vw, 0.68rem);
+  letter-spacing: 0.06em;
+  color: rgba(255,255,255,0.4);
+}
+.live-time-row {
+  display: inline-flex; align-items: center; gap: 6px;
+  margin-top: 0.4rem;
+  font-size: clamp(0.56rem, 2vw, 0.64rem);
+  font-weight: 600; letter-spacing: 0.08em;
+  color: rgba(255,255,255,0.32);
+  font-family: var(--font-ui, 'Pretendard', sans-serif);
+}
+.live-dot {
+  width: 5px; height: 5px; border-radius: 50%;
+  background: var(--accent, #6366f1);
+  box-shadow: 0 0 8px var(--accent, #6366f1);
+  animation: livePulse 2.4s ease-in-out infinite;
+  flex-shrink: 0;
+}
+@keyframes livePulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.35; transform: scale(0.65); } }
+
+/* MENU */
+.menu-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  animation: fadeSlideUp 0.6s 0.08s cubic-bezier(0.22,1,0.36,1) both;
+}
+@keyframes fadeSlideUp { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: translateY(0); } }
+
+.menu-group {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.menu-group + .menu-group { margin-top: clamp(1.3rem, 5vw, 2rem); }
+
+.menu-link {
+  appearance: none; border: none; background: none;
+  display: block;
+  font-family: var(--font-display, 'Inter', sans-serif);
+  font-weight: 900;
+  font-size: clamp(1.7rem, 8.4vw, 2.9rem);
+  line-height: 1.22;
+  letter-spacing: -0.01em;
+  text-transform: uppercase;
+  text-decoration: none;
+  color: #f5f5f7;
+  cursor: pointer;
+  position: relative;
+  transition: color 0.28s ease, transform 0.28s ease, letter-spacing 0.28s ease;
+}
+.menu-group.secondary .menu-link {
+  font-size: clamp(1.15rem, 5.4vw, 1.7rem);
+  color: rgba(245,245,247,0.75);
+}
+.menu-link:active { transform: scale(0.97); }
+
+@media (hover: hover) {
+  .menu-link:hover {
+    color: var(--accent, #6366f1);
+    letter-spacing: 0.015em;
+  }
+}
+.menu-link:focus-visible {
+  outline: 2px solid var(--accent, #6366f1);
+  outline-offset: 6px;
+  border-radius: 3px;
+}
+
+.mini-row {
+  display: flex;
+  align-items: center;
+  gap: clamp(0.9rem, 3.5vw, 1.4rem);
+  margin-top: clamp(1.6rem, 6vw, 2.4rem);
+  animation: fadeSlideUp 0.6s 0.16s cubic-bezier(0.22,1,0.36,1) both;
+}
+.mini-link {
+  appearance: none; border: none; background: none;
+  font-family: var(--font-ui, 'Pretendard', sans-serif);
+  font-size: clamp(0.6rem, 2.2vw, 0.7rem);
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  text-decoration: none;
+  color: rgba(255,255,255,0.55);
+  cursor: pointer;
+  padding: 0.3rem 0;
+  transition: color 0.25s ease;
+}
+.mini-link:hover { color: var(--accent, #6366f1); }
+.mini-dot { color: rgba(255,255,255,0.22); font-size: 0.55rem; }
+
+/* ══════════════════════════════════════════════════════════
+   POPUP MODAL
+══════════════════════════════════════════════════════════ */
+.popup-overlay {
+  position: fixed; inset: 0;
+  background: rgba(3,4,10,0.94);
+  backdrop-filter: blur(10px);
+  z-index: 9999;
+  display: flex; align-items: center; justify-content: center;
+  padding: 20px;
+  animation: fadeIn 0.3s ease-out;
+}
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+.popup-container {
+  position: relative;
+  background: linear-gradient(135deg, #12141f 0%, #1a1d2e 100%);
+  border: 1px solid rgba(255,255,255,0.12);
+  border-radius: 16px;
+  max-width: 90vw; max-height: 85vh;
+  overflow: hidden;
+  box-shadow: 0 20px 50px rgba(0,0,0,0.6);
+  animation: popIn 0.36s cubic-bezier(0.22,1,0.36,1);
+}
+@keyframes popIn { from { opacity:0; transform:scale(0.9) translateY(10px);} to {opacity:1;transform:scale(1) translateY(0);} }
+
+.popup-close-top {
+  position: absolute; top: 14px; right: 14px;
+  width: 34px; height: 34px;
+  background: #ec4899; border: none; border-radius: 6px;
+  color: white; font-size: 17px; cursor: pointer; z-index: 10;
+  display: flex; align-items: center; justify-content: center;
+  transition: transform 0.3s ease, background 0.2s;
+  box-shadow: 0 4px 12px rgba(236,72,153,0.35);
+}
+.popup-close-top:hover { transform: rotate(90deg) scale(1.1); background: #e91e63; }
+
+.popup-content {
+  padding: 28px 20px;
+  display: flex; flex-direction: column; align-items: center; gap: 18px;
+  max-height: calc(85vh - 80px);
+  overflow-y: auto;
+}
+.popup-image { max-width: 100%; max-height: 48vh; border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,0.35); object-fit: contain; }
+.popup-message {
+  font-size: clamp(1.05rem, 3vw, 1.4rem); font-weight: 700; text-align: center;
+  background: linear-gradient(135deg, #10b981, #3b82f6, #8b5cf6);
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+  padding: 8px 18px;
+  animation: livePulse 2s ease-in-out infinite;
+}
+.popup-close-bottom {
+  display: block; width: calc(100% - 40px); margin: 0 20px 18px; padding: 13px 20px;
+  background: linear-gradient(135deg, #6366f1 0%, #818cf8 100%);
+  border: none; border-radius: 8px; color: white;
+  font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em;
+  cursor: pointer;
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+  box-shadow: 0 4px 14px rgba(99,102,241,0.35);
+}
+.popup-close-bottom:hover { transform: translateY(-2px); box-shadow: 0 8px 22px rgba(99,102,241,0.45); }
+
+/* ══════════════════════════════════════════════════════════
+   DAY ACCENT TOKENS
+══════════════════════════════════════════════════════════ */
+.day-mon { --accent: #38bdf8; --font-display: 'Orbitron', sans-serif; --font-ui: 'Pretendard', sans-serif; }
+.day-tue { --accent: #d4b483; --font-display: 'Noto Serif JP', serif; --font-ui: 'Noto Serif JP', serif; }
+.day-wed { --accent: #c8a84b; --font-display: 'Cormorant Garamond', serif; --font-ui: 'Cormorant Garamond', serif; }
+.day-thu { --accent: #6fbf5f; --font-display: 'DM Serif Display', serif; --font-ui: 'Pretendard', sans-serif; }
+.day-fri { --accent: #ff2fc0; --font-display: 'Bungee', cursive; --font-ui: 'Bungee', cursive; }
+.day-sat { --accent: #7db8ff; --font-display: 'Inter', sans-serif; --font-ui: 'Inter', sans-serif; }
+.day-sun { --accent: #f97316; --font-display: 'DM Serif Display', serif; --font-ui: 'Pretendard', sans-serif; }
+
+.day-wed .brand-name, .day-wed .menu-link { font-style: italic; }
+.day-fri .menu-link { letter-spacing: 0.01em; }
+
+/* ══════════════════════════════════════════════════════════
+   RESPONSIVE
+══════════════════════════════════════════════════════════ */
+@media (min-width: 720px) {
+  .content-wrapper { max-width: 640px; margin: 0 auto; }
+}
+@media (min-width: 1024px) {
+  .brand-name { font-size: clamp(2rem, 3.4vw, 2.7rem); }
+  .menu-link { font-size: clamp(2.1rem, 3.6vw, 3.2rem); }
+  .menu-group.secondary .menu-link { font-size: clamp(1.35rem, 2vw, 1.8rem); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .marquee-track, .live-dot { animation: none !important; }
+}
+@media (max-width: 600px) {
+  .popup-container { max-width: 95vw; max-height: 90vh; }
+  .popup-image { max-height: 40vh; }
+  .popup-close-top { width: 30px; height: 30px; font-size: 15px; }
+}
+
+/* ── ADVANCED MUSIC PLAYER UI ── */
+.player-container {
+    position: fixed;
+    bottom: 1.5rem;
+    right: 1.5rem;
+    z-index: 9999;
+    font-family: var(--font-ui, 'Pretendard', sans-serif);
+}
+
+.player-bar {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.5rem 0.85rem;
+    background: rgba(12, 13, 20, 0.82);
+    border: 1px solid color-mix(in srgb, var(--accent, #6366f1) 55%, transparent);
+    border-radius: 2rem;
+    backdrop-filter: blur(16px) saturate(160%);
+    -webkit-backdrop-filter: blur(16px) saturate(160%);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6), 0 0 24px -10px var(--accent, #6366f1);
+    transition: box-shadow 0.3s ease;
+}
+.player-bar:hover { box-shadow: 0 12px 34px rgba(0, 0, 0, 0.65), 0 0 32px -8px var(--accent, #6366f1); }
+
+.track-info-btn {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    background: transparent;
+    border: none;
+    color: var(--text, #fff);
+    cursor: pointer;
+
+    padding: 0.2rem 0.4rem;
+    border-radius: 1rem;
+    transition: background 0.2s ease;
+}
+
+.track-info-btn:hover {
+    background: rgba(255, 255, 255, 0.1);
+}
+
+.current-track-title {
+    font-size: 0.72rem;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 140px;
+}
+
+.playlist-arrow {
+    font-size: 0.6rem;
+    color: var(--accent);
+    transition: transform 0.25s ease;
+}
+
+.player-controls {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    border-left: 1px solid rgba(255, 255, 255, 0.15);
+    padding-left: 0.5rem;
+}
+
+
+.ctrl-btn {
+    background: transparent;
+    border: none;
+    color: rgba(255, 255, 255, 0.75);
+    width: 1.8rem;
+    height: 1.8rem;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.ctrl-btn svg {
+    width: 1rem;
+    height: 1rem;
+    fill: currentColor;
+}
+
+.ctrl-btn:hover {
+    color: var(--accent, #6366f1);
+    background: rgba(255, 255, 255, 0.1);
+}
+
+.ctrl-btn.main-ctrl {
+    color: var(--accent, #6366f1);
+    background: var(--accent-soft, rgba(99,102,241,0.16));
+}
+
+.ctrl-btn.main-ctrl:hover {
+    transform: scale(1.12);
+
+    box-shadow: 0 0 16px -4px var(--accent, #6366f1);
+}
+
+.playlist-dropdown {
+    position: absolute;
+    bottom: calc(100% + 0.7rem);
+    right: 0;
+    width: 270px;
+    background: rgba(10, 11, 17, 0.92);
+    border: 1px solid color-mix(in srgb, var(--accent, #6366f1) 55%, transparent);
+    border-radius: 1rem;
+    backdrop-filter: blur(18px) saturate(160%);
+    -webkit-backdrop-filter: blur(18px) saturate(160%);
+    box-shadow: 0 14px 36px rgba(0,0,0,0.7), 0 0 30px -14px var(--accent, #6366f1);
+    overflow: hidden;
+    transition: opacity 0.25s ease, transform 0.25s ease;
+}
+
+.playlist-dropdown.hidden {
+    display: none;
+}
+
+.playlist-header-title {
+    font-size: 0.62rem;
+    font-weight: 800;
+    letter-spacing: 0.15em;
+    color: var(--accent);
+    padding: 0.6rem 0.85rem 0.3rem;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.playlist-items {
+
+    list-style: none;
+    margin: 0;
+    padding: 0.3rem;
+    max-height: 180px;
+    overflow-y: auto;
+}
+
+.playlist-item {
+    padding: 0.5rem 0.7rem;
+    font-size: 0.7rem;
+    color: rgba(255, 255, 255, 0.7);
+    border-radius: 0.5rem;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    transition: background 0.15s ease, color 0.15s ease;
+}
+
+.playlist-item:hover {
+    background: rgba(255, 255, 255, 0.08);
+    color: #fff;
+}
+
+.playlist-item.active {
+    background: var(--accent-soft, rgba(99, 102, 241, 0.2));
+    color: var(--accent, #6366f1);
+    font-weight: 700;
+}
+
+/* staff_main.html엔 Tailwind의 .hidden 유틸리티가 없어서 범용 클래스도 추가 필요 */
+.hidden {
+
+    display: none !important;
+}
+
+
+/* ══════════════════════════════════════════════════════════
+   BACKGROUND VIDEO — 요일과 관계없이 항상 images/bg/bg.mp4 재생
+   (기존 #bg-photo 와 동일한 배치 규칙: 원본 비율 유지 · 좌측 중앙 정렬)
+══════════════════════════════════════════════════════════ */
+#bg-video {
+  position: absolute; inset: 0;
+  width: 100%; height: 100%;
+  object-fit: contain;            /* 기존 배경 이미지와 동일: 원본 비율 유지 */
+  object-position: left center;   /* 기존 배경 이미지와 동일: 좌측 중앙 */
+  opacity: 0;
+  transition: opacity 0.6s ease;
+  pointer-events: none;
+  background: transparent;
+  /* GPU 합성으로 재생 부드럽게 */
+  transform: translateZ(0);
+  will-change: opacity;
+}
+/* 영상이 실제로 재생되기 시작하면 표시, 기존 이미지는 숨김(실패 시 이미지가 그대로 폴백) */
+#bg-photo-wrap.video-on #bg-video { opacity: 1; }
+#bg-photo-wrap.video-on #bg-photo { opacity: 0; transition: opacity 0.6s ease; }
+
+/* 모바일 · 세로 화면: 화면을 꽉 채우도록 cover (영상 중앙 기준) */
+@media (max-width: 720px), (orientation: portrait) {
+  #bg-video { object-fit: cover; object-position: center center; }
+}
+/* 아주 넓은 화면: 영상이 작게 보이지 않도록 가운데 정렬 유지 옵션은 두지 않고 기존 규칙 유지 */
+
+</style>
+</head>
+
+<body>
+
+<!-- Background photograph (이미지 경로는 JS에서 요일별로 지정) -->
+<div id="bg-photo-wrap" aria-hidden="true">
+  <img id="bg-photo" src="" alt="">
+  <!-- 항상 표시되는 배경 영상 (자동재생 정책을 위해 muted + playsinline) -->
+  <video id="bg-video" muted loop autoplay playsinline webkit-playsinline preload="auto"
+         disablepictureinpicture disableremoteplayback controlslist="nodownload noremoteplayback"
+         tabindex="-1" aria-hidden="true">
+  </video>
+  <div id="bg-shade"></div>
+  <div id="bg-grain"></div>
+</div>
+
+<!-- Signature scrolling marquee -->
+<div id="marquee-layer" aria-hidden="true">
+  <div class="marquee-track" id="marqueeTrack"></div>
+</div>
+
+<!-- Top Bar -->
+<header class="top-bar" role="banner">
+  <div class="profile-pill" id="profileContainer"></div>
+  <div class="day-chip" aria-label="Current day">
+    <span class="chip-label" id="dayChipLabel"></span>
+    <span class="chip-num"  id="dayNumber"></span>
+  </div>
+</header>
+
+<!-- Main Content -->
+<main class="content-wrapper">
+
+  <section class="brand-header" aria-label="Welcome header">
+    <h1 class="brand-name" id="userGreeting">TDLiD</h1>
+    <p class="brand-role" id="pageSub">Staff Portal</p>
+    <div class="live-time-row" role="timer" aria-live="off">
+      <span class="live-dot" aria-hidden="true"></span>
+      <span id="liveTime">--:--:--</span>
+    </div>
+  </section>
+
+  <nav class="menu-stack" aria-label="Main menu">
+    <div class="menu-group primary">
+      <button class="menu-link" type="button" onclick="navigateTo('staff_dashboard.html')">Attendance</button>
+      <button class="menu-link" type="button" onclick="navigateTo('staff_report.html')">Work Report</button>
+      <button class="menu-link" type="button" onclick="navigateTo('staff_calendar.html')">Calendar</button>
+      <button class="menu-link" type="button" onclick="navigateTo('staff_vacation.html')">Vacation</button>
+    </div>
+
+    <div class="menu-group secondary">
+      <button class="menu-link" type="button" onclick="navigateTo('staff_photos.html')">Photos</button>
+      <button class="menu-link" type="button" onclick="navigateTo('staff_promo.html')">TEI Promo</button>
+    </div>
+
+    <div class="mini-row">
+      <button class="mini-link" type="button" onclick="navigateTo('staff_setting.html')">Settings</button>
+      <span class="mini-dot">•</span>
+      <button class="mini-link" type="button" onclick="handleLogout()">Logout</button>
+      <span class="mini-dot">•</span>
+      <a class="mini-link" href="https://tdlid.github.io" target="_blank" rel="noopener noreferrer">Homepage</a>
+    </div>
+  </nav>
+
+</main>
+
+<!-- Popup Modal -->
+<div id="popup_overlay" class="popup-overlay" style="display:none;" role="dialog" aria-modal="true">
+  <div class="popup-container">
+    <button class="popup-close-top" onclick="closePopup()" aria-label="Close">✕</button>
+    <div class="popup-content">
+      <img id="popup_img" src="" alt="Announcement" class="popup-image" style="display:none;">
+      <p  id="popup_text" class="popup-message" style="display:none;"></p>
+    </div>
+    <button class="popup-close-bottom" onclick="closePopup()">Close</button>
+  </div>
+</div>
+
+
+<!-- 플레이리스트 오디오 엘리먼트 -->
+<audio id="bgmAudio" preload="auto"></audio>
+
+<!-- 뮤직 플레이어 컨테이너 (우측 하단) -->
+<div id="playerContainer" class="player-container">
+    <!-- 플레이리스트 드롭다운 메뉴 -->
+    <div id="playlistDropdown" class="playlist-dropdown hidden">
+        <div class="playlist-header-title">PLAYLIST</div>
+        <ul id="playlistItems" class="playlist-items"></ul>
+    </div>
+
+    <!-- 플레이어 바 (컨트롤러 & 정보) -->
+    <div class="player-bar">
+        <button class="track-info-btn" onclick="togglePlaylistMenu()" title="Show Playlist">
+            <span class="music-icon">🎵</span>
+            <span id="currentTrackTitle" class="current-track-title">Loading...</span>
+            <span id="playlistArrow" class="playlist-arrow">▲</span>
+        </button>
+
+        <div class="player-controls">
+            <button class="ctrl-btn" onclick="prevTrack()" title="Previous Track">
+                <svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
+            </button>
+            <button class="ctrl-btn main-ctrl" onclick="togglePlayPause()" title="Play/Pause">
+                <svg id="playIcon" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                <svg id="pauseIcon" class="hidden" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+            </button>
+            <button class="ctrl-btn" onclick="nextTrack()" title="Next Track">
+                <svg viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
+            </button>
+        </div>
+    </div>
+
+</div>
+
+
+<script>
+/* ══════════════════════════════════════════════════════════
+   DEVICE DETECTION
+══════════════════════════════════════════════════════════ */
+const _dvMQ = window.matchMedia('(hover:hover) and (pointer:fine) and (min-width:1025px)');
+function applyDeviceClass(isDesktop) {
+  document.body.classList.toggle('is-desktop', isDesktop);
+  document.body.classList.toggle('is-mobile', !isDesktop);
+}
+applyDeviceClass(_dvMQ.matches);
+_dvMQ.addEventListener('change', (e) => applyDeviceClass(e.matches));
+
+/* ══════════════════════════════════════════════════════════
+   DAY CONFIG — 0=Sun … 6=Sat.
+   월~금: bg1.jpg ~ bg5.jpg / 토,일: bg6.jpg, bg7.jpg
+══════════════════════════════════════════════════════════ */
+const DAY_CONFIG = {
+  0: { cls: 'day-sun', bg: 'images/bg/bg2.png', chipLabel: '☀ Sunday',    sub: 'Rest, reflect & recharge', marquee: 'SUNDAY · REST WELL · SEE YOU MONDAY' },
+  1: { cls: 'day-mon', bg: 'images/bg/bg1.jpg', chipLabel: '⚡ Monday',    sub: 'New week, new energy',      marquee: 'MONDAY · NEW WEEK · NEW ENERGY' },
+  2: { cls: 'day-tue', bg: 'images/bg/bg2.png', chipLabel: '◎ Tuesday',   sub: 'Breathe. Focus. Begin.',    marquee: 'TUESDAY · BREATHE · FOCUS · BEGIN' },
+  3: { cls: 'day-wed', bg: 'images/bg/bg3.jpg', chipLabel: '◆ Wednesday', sub: 'Precision opens the vault', marquee: 'WEDNESDAY · MIDWEEK · STAY PRECISE' },
+  4: { cls: 'day-thu', bg: 'images/bg/bg5.jpg', chipLabel: '🌿 Thursday',  sub: 'Choose a task & begin',     marquee: 'THURSDAY · ALMOST THERE · KEEP GOING' },
+  5: { cls: 'day-fri', bg: 'images/bg/bg2.png', chipLabel: '🎉 Friday',    sub: "TGIF — let's go",           marquee: 'FRIDAY · WRAP IT UP · WELL DONE' },
+  6: { cls: 'day-sat', bg: 'images/bg/bg2.png', chipLabel: '🧊 Saturday',  sub: 'Take it easy today',        marquee: 'SATURDAY · TAKE IT EASY · REST UP' }
+};
+
+const _dayParam = new URLSearchParams(window.location.search).get('day');
+const _forcedDay = (_dayParam !== null && /^[0-6]$/.test(_dayParam)) ? Number(_dayParam) : null;
+const todayIdx = _forcedDay !== null ? _forcedDay : new Date().getDay();
+const cfg = DAY_CONFIG[todayIdx] || DAY_CONFIG[1];
+
+document.body.classList.add(cfg.cls);
+
+/* 요일별 배경 이미지 설정 */
+(function initBgImage() {
+  const bgImg = document.getElementById('bg-photo');
+  if (bgImg) {
+    bgImg.src = cfg.bg;
+  }
+})();
+
+/* Build the looping marquee text */
+(function initMarquee() {
+  const track = document.getElementById('marqueeTrack');
+  if (!track) return;
+  const phrase = `TDLiD · ${cfg.marquee} · `;
+  const repeated = phrase.repeat(6);
+  track.innerHTML = `<span>${repeated}</span><span>${repeated}</span>`;
+})();
+
+/* ══════════════════════════════════════════════════════════
+   FIREBASE
+══════════════════════════════════════════════════════════ */
+let database;
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyCBYlhoIPDtXnPrKugo_AQ7dYVCEyMyO-w",
+  authDomain: "tdlid-dailyreport.firebaseapp.com",
+  databaseURL: "https://tdlid-dailyreport-default-rtdb.firebaseio.com",
+  projectId: "tdlid-dailyreport",
+  storageBucket: "tdlid-dailyreport.appspot.com"
+};
+
+/* ══════════════════════════════════════════════════════════
+   NAVIGATION & AUTH
+══════════════════════════════════════════════════════════ */
+function navigateTo(page) {
+  sessionStorage.setItem('targetPage', page);
+  location.href = 'staff.html';
+}
+
+function handleLogout() {
+  if (!confirm('Do you want to logout?')) return;
+  const name = sessionStorage.getItem('loggedInUser');
+  const doLogout = () => {
+    sessionStorage.clear();
+    localStorage.removeItem('loggedInUser');
+    location.replace('index.html');
+  };
+  if (name && database) {
+    database.ref('users/' + name).update({ online_sts: 'OFF' }).then(doLogout).catch(doLogout);
+  } else {
+    doLogout();
+  }
+}
+
+/* ══════════════════════════════════════════════════════════
+   PROFILE
+══════════════════════════════════════════════════════════ */
+let _profileRef = null;
+
+function loadProfile(userId) {
+  if (!userId || !database) return;
+  _profileRef = database.ref('users/' + userId);
+  _profileRef.on('value', (snap) => {
+    const container = document.getElementById('profileContainer');
+    if (!container) return;
+
+    const ud = snap.val() || {};
+    const displayName = ud.displayName || userId;
+
+    const ge = document.getElementById('userGreeting');
+    if (ge) ge.textContent = displayName;
+
+    let img = container.querySelector('.profile-img');
+    if (!img) {
+      img = document.createElement('img');
+      img.className = 'profile-img';
+      img.alt = 'Profile';
+      container.appendChild(img);
+    }
+    img.src = ud.profileImg ? `images/profile/${ud.profileImg}` : 'images/default-profile.png';
+    img.onerror = () => { img.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(displayName)}&background=6366f1&color=fff`; };
+
+    let nm = container.querySelector('.profile-name');
+    if (!nm) {
+      nm = document.createElement('div');
+      nm.className = 'profile-name';
+      container.appendChild(nm);
+    }
+    nm.textContent = displayName;
+  });
+}
+
+/* ══════════════════════════════════════════════════════════
+   CLOCK
+══════════════════════════════════════════════════════════ */
+let _clockEl = null;
+let _clockTimer = null;
+function updateClock() {
+  if (!_clockEl) _clockEl = document.getElementById('liveTime');
+  if (_clockEl) _clockEl.textContent = new Date().toLocaleTimeString('en-US', { hour12: false });
+}
+
+/* ══════════════════════════════════════════════════════════
+   DATE DISPLAY
+══════════════════════════════════════════════════════════ */
+function initDate() {
+  const n = new Date();
+  const labelEl = document.getElementById('dayChipLabel');
+  const numEl   = document.getElementById('dayNumber');
+  if (labelEl) labelEl.textContent = cfg.chipLabel;
+  if (numEl) numEl.textContent = String(n.getDate()).padStart(2, '0');
+}
+
+/* ══════════════════════════════════════════════════════════
+   POPUP
+══════════════════════════════════════════════════════════ */
+let _popupTimer = null;
+function closePopup() {
+  const el = document.getElementById('popup_overlay');
+  if (el) el.style.display = 'none';
+  if (_popupTimer) { clearTimeout(_popupTimer); _popupTimer = null; }
+}
+function checkPopup() {
+  if (!database) return;
+  database.ref('settings/config/Popup').once('value', (snap) => {
+    const p = snap.val();
+    if (!p || p.Flag !== 'ON') return;
+    const todayStr = new Date().toISOString().slice(0,10).replace(/-/g,'');
+    if (todayStr < (p.Start || '00000000') || todayStr > (p.End || '99999999')) return;
+
+    const overlay = document.getElementById('popup_overlay');
+    const imgEl   = document.getElementById('popup_img');
+    const txtEl   = document.getElementById('popup_text');
+    if (!overlay) return;
+
+    if (p.Image) { imgEl.src = p.Image; imgEl.style.display = 'block'; imgEl.onerror = () => { imgEl.style.display = 'none'; }; }
+    else imgEl.style.display = 'none';
+
+    if (p.Msg) { txtEl.textContent = p.Msg; txtEl.style.display = 'block'; }
+    else txtEl.style.display = 'none';
+
+    overlay.style.display = 'flex';
+    _popupTimer = setTimeout(closePopup, 5000);
+  });
+}
+
+/* ══════════════════════════════════════════════════════════
+   KEYBOARD NAVIGATION
+══════════════════════════════════════════════════════════ */
+function initKeyboard() {
+  document.querySelectorAll('[role="button"]').forEach(el => {
+    el.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); el.click(); }
+    });
+  });
+}
+
+/* ══════════════════════════════════════════════════════════
+   CLEANUP & RECONNECT
+══════════════════════════════════════════════════════════ */
+window._leavePageCleanup = function () {
+  if (_clockTimer) { clearInterval(_clockTimer); _clockTimer = null; }
+  if (_popupTimer) { clearTimeout(_popupTimer); _popupTimer = null; }
+  if (_profileRef) { _profileRef.off(); _profileRef = null; }
+
+  if (typeof firebase !== 'undefined' && firebase.database) {
+    firebase.database().goOffline();
+  }
+};
+
+window.addEventListener('pagehide', window._leavePageCleanup);
+
+window.addEventListener('pageshow', function (event) {
+  if (event.persisted) {
+    if (typeof firebase !== 'undefined' && firebase.database) {
+      firebase.database().goOnline();
+    }
+    applyDeviceClass(_dvMQ.matches);
+  }
+});
+
+/* ══════════════════════════════════════════════════════════
+   INIT
+══════════════════════════════════════════════════════════ */
+document.addEventListener('DOMContentLoaded', () => {
+  const userId = sessionStorage.getItem('loggedInUser');
+  if (!userId) { location.href = 'index.html'; return; }
+
+  const subEl = document.getElementById('pageSub');
+  if (subEl) subEl.textContent = cfg.sub;
+
+  if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
+  database = firebase.database();
+  firebase.auth().onAuthStateChanged(() => loadProfile(userId));
+
+  updateClock();
+  _clockTimer = setInterval(updateClock, 1000);
+
+  initDate();
+  initKeyboard();
+
+  setTimeout(checkPopup, 1200);
+});
+
+window.navigateTo = navigateTo;
+window.handleLogout = handleLogout;
+window.closePopup = closePopup;
+
+/* ══════════════════════════════════════════════════════════
+   ADVANCED MUSIC PLAYER (index.html과 동일 기능, 변수 충돌 방지를 위해 IIFE로 격리)
+══════════════════════════════════════════════════════════ */
+(function() {
+    'use strict';
+
+    /* 요일별 곡 목록 — days: 0=일, 1=월, 2=화, 3=수, 4=목, 5=금, 6=토
+       오늘 요일은 이 페이지의 todayIdx(배경·테마와 동일, ?day=N 테스트 지원)를 사용 */
+    const ALL_TRACKS = [
+        { title: "Monday - My Heart Will Go On",    src: "music/monday_My_Heart_Will_Go_On.mp3",  days: [1] },
+        { title: "Tuesday - Stay with me",          src: "music/tuesday_Stay_with_me.mp3",        days: [2] },
+        { title: "Wednesday - Farinelli",           src: "music/wednedsay_Farinelli.mp3",         days: [3] },
+        { title: "Thursday - Marriage of Figaro",   src: "music/thursday_Marriage_of_Figaro.mp3", days: [4] },
+        { title: "Chopin - Nocturne No. 20",        src: "music/Chopin_Nocturne_No_20.mp3",       days: [5, 6, 0] }
+    ];
+    const playlist = ALL_TRACKS.filter(t => t.days.includes(todayIdx));
+
+    let currentTrackIndex = 0;
+    const bgm = document.getElementById('bgmAudio');
+    const currentTrackTitleEl = document.getElementById('currentTrackTitle');
+    const playlistDropdown = document.getElementById('playlistDropdown');
+    const playlistItemsEl = document.getElementById('playlistItems');
+    const playlistArrow = document.getElementById('playlistArrow');
+    const playIcon = document.getElementById('playIcon');
+    const pauseIcon = document.getElementById('pauseIcon');
+
+    function updatePlayerUI(isPlaying) {
+        if (isPlaying) {
+            playIcon.classList.add('hidden');
+            pauseIcon.classList.remove('hidden');
+        } else {
+            playIcon.classList.remove('hidden');
+            pauseIcon.classList.add('hidden');
+        }
+    }
+
+    function renderPlaylistUI() {
+        playlistItemsEl.innerHTML = '';
+        playlist.forEach((track, idx) => {
+            const li = document.createElement('li');
+            li.className = `playlist-item ${idx === currentTrackIndex ? 'active' : ''}`;
+            li.innerHTML = `<span>${idx + 1}. ${track.title}</span>${idx === currentTrackIndex ? '<span>♬</span>' : ''}`;
+            li.onclick = (e) => { e.stopPropagation(); playTrack(idx); };
+            playlistItemsEl.appendChild(li);
+        });
+    }
+
+    function playTrack(index) {
+        currentTrackIndex = index;
+        const track = playlist[currentTrackIndex];
+        bgm.src = track.src;
+        currentTrackTitleEl.textContent = track.title;
+        renderPlaylistUI();
+        bgm.play().then(() => updatePlayerUI(true)).catch(() => {
+            updatePlayerUI(false);
+            currentTrackTitleEl.textContent = "Click to play";
+        });
+    }
+
+    window.togglePlayPause = function() {
+        if (bgm.paused) {
+            bgm.play().then(() => updatePlayerUI(true)).catch(() => {});
+        } else {
+            bgm.pause();
+            updatePlayerUI(false);
+        }
+    };
+
+    window.prevTrack = function() {
+        currentTrackIndex = (currentTrackIndex - 1 + playlist.length) % playlist.length;
+        playTrack(currentTrackIndex);
+    };
+
+    window.nextTrack = function() {
+        currentTrackIndex = (currentTrackIndex + 1) % playlist.length;
+        playTrack(currentTrackIndex);
+    };
+
+    bgm.addEventListener('ended', () => nextTrack());
+
+    window.togglePlaylistMenu = function() {
+        const isHidden = playlistDropdown.classList.toggle('hidden');
+        playlistArrow.style.transform = isHidden ? 'rotate(0deg)' : 'rotate(180deg)';
+    };
+
+    document.addEventListener('click', (e) => {
+        if (!document.getElementById('playerContainer').contains(e.target)) {
+            playlistDropdown.classList.add('hidden');
+            playlistArrow.style.transform = 'rotate(0deg)';
+        }
+    });
+
+    const initPlayer = () => {
+        renderPlaylistUI();
+        playTrack(0);
+
+        const enableAudioOnInteraction = () => {
+            if (bgm.paused) {
+                bgm.play().then(() => {
+                    updatePlayerUI(true);
+                    currentTrackTitleEl.textContent = playlist[currentTrackIndex].title;
+                }).catch(() => {});
+            }
+            document.removeEventListener('click', enableAudioOnInteraction);
+            document.removeEventListener('keydown', enableAudioOnInteraction);
+            document.removeEventListener('touchstart', enableAudioOnInteraction);
+        };
+
+        document.addEventListener('click', enableAudioOnInteraction);
+        document.addEventListener('keydown', enableAudioOnInteraction);
+        document.addEventListener('touchstart', enableAudioOnInteraction);
+    };
+
+    window.addEventListener('DOMContentLoaded', initPlayer);
+})();
+</script>
+<script>
+/* ══════════════════════════════════════════════════════════
+   BACKGROUND VIDEO — images/bg/bg.mp4 (요일 무관, 항상 재생)
+   · 기존 요일별 이미지(cfg.bg)는 영상 로딩 전 포스터 / 재생 실패 시 폴백으로 유지
+   · 모바일 자동재생 정책: muted + playsinline, 필요 시 첫 터치/클릭에서 재시도
+══════════════════════════════════════════════════════════ */
+(function initBgVideo() {
+  const wrap = document.getElementById('bg-photo-wrap');
+  const vid  = document.getElementById('bg-video');
+  if (!wrap || !vid) return;
+
+  /* 요일별 이미지를 포스터로 사용 (영상 로딩 중에도 기존 화면 유지) */
+  try { if (typeof cfg !== 'undefined' && cfg.bg) vid.poster = cfg.bg; } catch (e) {}
+
+  /* 요일별 배경 영상 (0=일 … 6=토) — 월:bg1, 화:bg2, 수:bg3, 목:bg5, 금~일:bg2 */
+  const BG_VIDEO_BY_DAY = { 0: 'bg2', 1: 'bg1', 2: 'bg2', 3: 'bg3', 4: 'bg5', 5: 'bg2', 6: 'bg2' };
+  const _vidDay = (typeof todayIdx !== 'undefined') ? todayIdx : new Date().getDay();
+  vid.src = 'images/bg/' + (BG_VIDEO_BY_DAY[_vidDay] || 'bg2') + '.mp4';
+  
+  /* 일부 모바일 브라우저는 속성이 아닌 프로퍼티 설정이 필요 */
+  vid.muted = true; vid.defaultMuted = true; vid.loop = true;
+  vid.setAttribute('muted', '');
+  vid.playsInline = true; vid.setAttribute('playsinline', ''); vid.setAttribute('webkit-playsinline', '');
+  vid.preload = 'auto';
+  vid.load();   /* src를 JS로 지정했으므로 모바일에서 확실히 로드 */
+
+  function showVideo() { wrap.classList.add('video-on'); }
+  function showImage() { wrap.classList.remove('video-on'); }
+
+  function tryPlay() {
+    const p = vid.play();
+    if (p && typeof p.then === 'function') p.then(showVideo).catch(() => {});
+  }
+
+  vid.addEventListener('playing', showVideo);
+  vid.addEventListener('timeupdate', () => { if (vid.currentTime > 0 && !vid.paused) showVideo(); });
+  vid.addEventListener('error', showImage);
+  /* 'stalled' 핸들러는 모바일에서 재생 중인 영상을 숨기므로 삭제 */
+
+  tryPlay();
+  vid.addEventListener('loadeddata', tryPlay);
+  vid.addEventListener('canplay', tryPlay);
+
+  /* 자동재생이 막힌 환경(iOS 저전력 모드 등): 실제 재생에 성공할 때까지 터치/클릭마다 재시도 */
+  const _evs = ['touchend', 'click', 'keydown', 'pointerup'];
+  const resume = () => {
+    const done = () => { showVideo(); _evs.forEach(ev => document.removeEventListener(ev, resume)); };
+    if (!vid.paused) { done(); return; }
+    const p = vid.play();
+    if (p && typeof p.then === 'function') p.then(done).catch(() => {});
+  };
+
+  _evs.forEach(ev => document.addEventListener(ev, resume, { passive: true }));
+
+  /* 탭 전환 / 화면 꺼짐 후 복귀 시 재생 재개, 숨겨진 동안은 일시정지(배터리 절약) */
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) vid.pause(); else tryPlay();
+  });
+  window.addEventListener('pageshow', (e) => { if (e.persisted) tryPlay(); });
+})();
+</script>
+
+
+</body>
+</html>

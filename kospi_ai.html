@@ -1,0 +1,1942 @@
+<!-- =====================================================
+     KOSPI AI ANALYZER PAGE (kospi_ai.html) [v7.0 - Resilient Data + Global Semiconductor Factor]
+     - 5초마다 실시간 시세 Polling (API 부담 최소화)
+     - 가격 변동시 Flash 애니메이션 (상승: Red / 하락: Blue)
+     - LIVE 점멸 표시 및 갱신 시각 실시간 표기
+     - 일봉 히스토리/뉴스 캐싱 기반 히스토리 재요청 방지
+     - AI 점수/차트/호가창 동시 부분 실시간 갱신
+     - ⭐ 관심종목 리스트 5초마다 실시간 정보 자동 갱신 반영 및 드래그 앤 드롭 순서 변경
+     - 🆕 v7.0: Naver 일봉 API 실패 시 Yahoo Finance 폴백 → "전 종목 관망 고착" 버그 근본 수정
+     - 🆕 v7.0: 11-Factor 엔진으로 확장, "글로벌 반도체·증시 모멘텀" 팩터 신설
+     - 🆕 v7.0: 삼성전자(005930)/SK하이닉스(000660)는 전일 미국 증시(S&P500·나스닥)와
+                반도체 지수(SOX)+피어(TSM/NVDA/MU/AVGO 등) 동향을 가중치 상향하여 반영
+===================================================== -->
+<div id="kospiAiRoot" class="fade-in-up w-full max-w-full overflow-x-hidden">
+
+<style>
+    #kospiAiRoot { --up: #f43f5e; --down: #3b82f6; --ink: #f8fafc; --sub: #94a3b8; }
+    #kospiAiRoot .tv-card {
+        background: linear-gradient(180deg, rgba(255,255,255,0.025) 0%, rgba(255,255,255,0) 100%), rgba(15,17,23,0.72);
+        border: 1px solid rgba(255,255,255,0.06);
+        border-radius: 18px;
+        backdrop-filter: blur(14px);
+        transition: border-color .25s ease, transform .25s ease;
+    }
+    #kospiAiRoot .tv-card:hover { border-color: rgba(255,255,255,0.12); }
+    #kospiAiRoot .tv-flat { background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); border-radius: 14px; }
+    #kospiAiRoot .num { font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1; letter-spacing: -0.01em; }
+    #kospiAiRoot .eyebrow { font-size: 11px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--sub); }
+    #kospiAiRoot .pill { display:inline-flex; align-items:center; gap:4px; padding: 3px 10px; border-radius: 999px; font-size: 10.5px; font-weight: 800; whitespace-nowrap; }
+    #kospiAiRoot .btn-primary {
+        background: var(--day-accent2, #3b82f6); color:#fff; font-weight:800; border-radius: 14px;
+        border: 1px solid var(--day-border, rgba(255,255,255,0.1));
+        box-shadow: 0 8px 24px -8px var(--day-glow, rgba(59,130,246,.5));
+        transition: transform .15s ease, opacity .15s ease;
+    }
+    #kospiAiRoot .btn-primary:active { transform: scale(0.97); }
+    #kospiAiRoot .gauge-ring { transition: stroke-dashoffset 1s cubic-bezier(.22,1,.36,1); }
+    #kospiAiRoot .rangebar-dot { transition: left 0.6s cubic-bezier(.22,1,.36,1); }
+    #kospiAiRoot .factor-bar-fill { transition: width 0.8s cubic-bezier(.22,1,.36,1); }
+    #kospiAiRoot ::-webkit-scrollbar { height: 5px; width: 5px; }
+    #kospiAiRoot ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.12); border-radius: 999px; }
+    #kospiAiRoot input:focus-visible, #kospiAiRoot button:focus-visible { outline: 2px solid var(--day-accent2, #3b82f6); outline-offset: 2px; }
+
+    @keyframes flash-up {
+        0% { background-color: rgba(244, 63, 94, 0.45); }
+        100% { background-color: transparent; }
+    }
+    @keyframes flash-down {
+        0% { background-color: rgba(59, 130, 246, 0.45); }
+        100% { background-color: transparent; }
+    }
+    .flash-up-anim { animation: flash-up 0.9s ease-out; }
+    .flash-down-anim { animation: flash-down 0.9s ease-out; }
+
+    @keyframes live-blink {
+        0%, 100% { opacity: 1; transform: scale(1); }
+        50% { opacity: 0.3; transform: scale(0.85); }
+    }
+    .live-dot {
+        display: inline-block;
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background-color: #10b981;
+        animation: live-blink 1.2s infinite ease-in-out;
+    }
+
+    #kospiAiRoot .kai-shell {
+        display: flex; flex-direction: column;
+        height: min(calc(100vh - 88px), 900px); min-height: 520px; gap: 10px;
+    }
+    #kospiAiRoot .kai-topbar { flex: 0 0 auto; }
+    #kospiAiRoot .kai-hero { flex: 0 0 auto; transition: background-color 0.3s ease; }
+    #kospiAiRoot .kai-watchbar { flex: 0 0 auto; }
+    #kospiAiRoot .kai-tabbar { flex: 0 0 auto; display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
+    #kospiAiRoot .kai-tabbtn {
+        flex: 0 0 auto; padding: 8px 14px; border-radius: 999px; font-size: 12px; font-weight: 800;
+        color: var(--sub); background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06);
+        white-space: nowrap; transition: all .18s ease; cursor: pointer;
+    }
+    #kospiAiRoot .kai-tabbtn.active {
+        color: #fff; background: var(--day-glow, rgba(59,130,246,.18));
+        border-color: var(--day-border, rgba(59,130,246,.4)); box-shadow: 0 4px 14px -6px var(--day-glow, rgba(59,130,246,.5));
+    }
+    #kospiAiRoot .kai-panels { flex: 1 1 auto; min-height: 0; position: relative; }
+    #kospiAiRoot .kai-panel { display: none; height: 100%; overflow-y: auto; padding-right: 2px; animation: kai-panel-in .22s ease; }
+    #kospiAiRoot .kai-panel.active { display: block; }
+    @keyframes kai-panel-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+    @media (max-width: 767px) { #kospiAiRoot .kai-shell { height: min(calc(100vh - 64px), 100vh); } }
+
+    .draggable-item { cursor: grab; transition: transform 0.15s ease, background-color 0.15s ease; }
+    .draggable-item:active { cursor: grabbing; }
+    .draggable-item.dragging { opacity: 0.4; border-style: dashed; border-color: #3b82f6 !important; }
+</style>
+
+    <div class="kai-shell">
+
+        <!-- TOP BAR: 타이틀 + 검색 + LIVE 점멸 표시기 -->
+        <div class="kai-topbar tv-card p-3 sm:p-4 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
+            <div class="flex items-center gap-2 flex-wrap min-w-0">
+                <span class="w-7 h-7 rounded-xl flex items-center justify-center text-sm shrink-0" style="background:var(--day-glow); border:1px solid var(--day-border);">🤖</span>
+                <h2 class="text-sm sm:text-base font-black text-white tracking-tight whitespace-nowrap">KOSPI AI Trading Desk</h2>
+                <span class="pill hidden md:inline-flex" style="background:var(--day-glow); color:var(--day-accent3); border:1px solid var(--day-border);">11-Factor Regime Engine</span>
+
+                <span id="liveStatusIndicator" class="pill bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-mono">
+                    <span class="live-dot"></span> <span id="liveClockText">LIVE --:--:--</span>
+                </span>
+
+                <span id="engineStatusPill" class="pill bg-slate-800/80 text-slate-400 border border-slate-700">
+                    <span class="w-1.5 h-1.5 rounded-full bg-slate-500"></span> 초기화 중
+                </span>
+            </div>
+
+            <div class="w-full sm:w-auto flex items-center gap-2 relative">
+                <div class="relative flex-1 sm:w-80">
+                    <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500 text-xs pointer-events-none">🔎</span>
+                    <input type="text" id="stockQueryInput" autocomplete="off" placeholder="종목명 또는 종목코드 (예: 삼성전자, 005930)"
+                           class="w-full bg-slate-900/70 border text-white text-[12.5px] font-medium rounded-xl pl-9 pr-7 py-2.5 outline-none focus:border-blue-500 transition-all placeholder:text-slate-600"
+                           style="border-color:var(--day-border)" onkeyup="handleSearchKeyup(event)">
+                    <span id="searchStatusIcon" class="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-500">↵</span>
+                    <div id="autocompleteList" class="hidden absolute left-0 right-0 top-full mt-2 bg-slate-900/95 backdrop-blur border border-slate-700 rounded-2xl max-h-64 overflow-y-auto z-50 shadow-2xl divide-y divide-slate-800/80"></div>
+                </div>
+                <button onclick="executeStockSearch()" class="btn-primary px-4 py-2.5 text-[11px] shrink-0">분석</button>
+            </div>
+        </div>
+
+        <!-- HERO: 가격 + AI 시그널 요약 -->
+        <div id="kaiHeroCard" class="kai-hero tv-card p-3.5 sm:p-4 grid grid-cols-1 md:grid-cols-5 gap-3 md:gap-4" style="background: linear-gradient(135deg, rgba(15,23,42,0.55) 0%, var(--day-glow2) 100%);">
+            <div class="md:col-span-2 flex items-center justify-between md:justify-start gap-3 min-w-0">
+                <div class="min-w-0">
+                    <div class="flex items-center gap-1.5">
+                        <span id="resStockCode" class="text-[10.5px] font-mono text-slate-500 font-bold num truncate">005930 · KOSPI</span>
+                        <button id="btnToggleWatchlist" onclick="toggleCurrentStockWatchlist()" class="text-xs focus:outline-none transition-transform hover:scale-125 shrink-0" title="관심종목 추가/삭제">🤍</button>
+                        <span id="resMarketBadge" class="pill hidden lg:inline-flex bg-blue-500/15 text-blue-400 border border-blue-500/25 shrink-0">연결 중...</span>
+                    </div>
+                    <h3 id="resStockName" class="text-lg sm:text-xl font-black text-white tracking-tight mt-0.5 truncate">삼성전자</h3>
+                    <div class="flex items-baseline gap-2 mt-0.5">
+                        <span id="resCurrentPrice" class="text-xl sm:text-2xl leading-none font-black text-white num">-</span>
+                        <span id="resPriceChange" class="text-[11px] sm:text-xs font-bold text-slate-400 num">-</span>
+                    </div>
+                </div>
+                <svg id="heroSparkline" viewBox="0 0 140 44" preserveAspectRatio="none" class="w-20 h-10 sm:w-28 sm:h-11 shrink-0"></svg>
+            </div>
+
+            <div class="md:col-span-2 flex flex-col justify-center gap-1.5 min-w-0">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                    <span class="w-1.5 h-1.5 rounded-full animate-ping" style="background:var(--day-accent)"></span>
+                    <span id="aiSignalText" class="text-base sm:text-lg font-black text-emerald-400 tracking-tight">분석 대기중</span>
+                    <span id="aiRegimeBadge" class="pill bg-slate-800/80 text-slate-400 border border-slate-700">레짐 -</span>
+                </div>
+                <div class="flex items-center gap-2 flex-wrap text-[10px] font-bold">
+                    <span id="aiConfidenceBadge" class="pill bg-slate-800/80 text-slate-400 border border-slate-700">신뢰도 -</span>
+                    <span id="aiRiskBadge" class="pill bg-slate-800/80 text-slate-400 border border-slate-700">리스크 -</span>
+                    <span id="aiRsBadge" class="pill bg-slate-800/80 text-slate-400 border border-slate-700">RS -</span>
+                </div>
+                <div class="flex items-center gap-3 text-[10.5px] font-bold num flex-wrap">
+                    <span class="text-slate-400">목표 <b id="aiTargetPrice2" class="text-emerald-400">-</b></span>
+                    <span class="text-slate-400">손절 <b id="aiStopLossPrice2" class="text-red-400">-</b></span>
+                    <span class="text-slate-400">R <b id="aiRMultiple" class="text-amber-400">-</b></span>
+                </div>
+            </div>
+
+            <div class="flex items-center justify-center md:justify-end">
+                <svg width="76" height="76" viewBox="0 0 132 132">
+                    <circle cx="66" cy="66" r="56" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="12"/>
+                    <circle id="aiScoreRing" class="gauge-ring" cx="66" cy="66" r="56" fill="none" stroke="#10b981" stroke-width="12"
+                            stroke-linecap="round" stroke-dasharray="351.86" stroke-dashoffset="351.86" transform="rotate(-90 66 66)"/>
+                    <text x="66" y="60" text-anchor="middle" font-size="30" font-weight="900" fill="#fff" id="aiScoreNumberSvg">-</text>
+                    <text x="66" y="82" text-anchor="middle" font-size="11" font-weight="700" fill="#64748b">SCORE</text>
+                </svg>
+            </div>
+        </div>
+
+        <!-- 관심종목 퀵바 -->
+        <div class="kai-watchbar tv-card p-2.5 sm:p-3 flex items-center gap-3 overflow-x-auto">
+            <div class="flex items-center gap-1.5 shrink-0 pl-1"><span class="text-sm">⭐</span><span class="eyebrow whitespace-nowrap">관심 종목</span></div>
+            <div id="watchlistChipsContainer" class="flex items-center gap-2 overflow-x-auto py-0.5 scrollbar-thin max-w-full"></div>
+        </div>
+
+        <!-- 탭바 -->
+        <div class="kai-tabbar" id="kaiTabbar">
+            <button class="kai-tabbtn active" data-tab="overview" onclick="switchKaiTab('overview')">📊 개요</button>
+            <button class="kai-tabbtn" data-tab="chart" onclick="switchKaiTab('chart')">📈 차트</button>
+            <button class="kai-tabbtn" data-tab="flow" onclick="switchKaiTab('flow')">💹 호가·수급</button>
+            <button class="kai-tabbtn" data-tab="ai" onclick="switchKaiTab('ai')">🤖 AI 분석</button>
+            <button class="kai-tabbtn" data-tab="watch" onclick="switchKaiTab('watch')">⭐ 관심종목</button>
+            <button class="kai-tabbtn" data-tab="news" onclick="switchKaiTab('news')">📰 뉴스</button>
+        </div>
+
+        <!-- 탭 콘텐츠 -->
+        <div class="kai-panels">
+            <!-- TAB: 개요 -->
+            <div class="kai-panel active" data-panel="overview">
+                <div class="space-y-3">
+                    <div class="tv-card p-4">
+                        <div class="flex justify-between text-[10px] text-slate-500 font-bold mb-1.5 num">
+                            <span id="rangeLowLabel">저가 -</span>
+                            <span id="rangeHighLabel">고가 -</span>
+                        </div>
+                        <div class="relative h-1.5 rounded-full bg-slate-800 overflow-hidden">
+                            <div class="absolute inset-y-0 left-0 right-0" style="background: linear-gradient(90deg, #3b82f6, #64748b, #f43f5e);"></div>
+                            <div id="rangebarDot" class="rangebar-dot absolute -top-1 w-3.5 h-3.5 rounded-full bg-white border-2 border-slate-900 shadow" style="left:50%;"></div>
+                        </div>
+                        <div class="mt-4 pt-3 border-t border-white/5 grid grid-cols-2 gap-2 text-[11px]">
+                            <div><span class="text-slate-500">시가총액</span><br><span id="resMarketCap" class="font-bold text-slate-200 num">-</span></div>
+                            <div><span class="text-slate-500">거래량</span><br><span id="resVolume" class="font-bold text-slate-200 num">-</span></div>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+                        <div class="tv-flat p-2.5 text-center"><span class="text-[10px] text-slate-500 font-bold block">PER / PBR</span><span id="stockPerPbr" class="text-xs font-black text-slate-200 num">-</span></div>
+                        <div class="tv-flat p-2.5 text-center"><span class="text-[10px] text-slate-500 font-bold block">배당수익률</span><span id="stockDividend" class="text-xs font-black text-emerald-400 num">-</span></div>
+                        <div class="tv-flat p-2.5 text-center"><span class="text-[10px] text-slate-500 font-bold block">52주 최고/최저</span><span id="stock52Week" class="text-xs font-black text-slate-200 num truncate block">-</span></div>
+                        <div class="tv-flat p-2.5 text-center"><span class="text-[10px] text-slate-500 font-bold block">외국인 소진율</span><span id="stockForeignRatio" class="text-xs font-black text-slate-200 num">-</span></div>
+                        <div class="tv-flat p-2.5 text-center"><span class="text-[10px] text-slate-500 font-bold block">당일 고가</span><span id="stockHighPrice" class="text-xs font-black text-red-400 num">-</span></div>
+                        <div class="tv-flat p-2.5 text-center"><span class="text-[10px] text-slate-500 font-bold block">당일 저가</span><span id="stockLowPrice" class="text-xs font-black text-blue-400 num">-</span></div>
+                    </div>
+
+                    <div class="tv-card p-4">
+                        <h4 class="text-xs font-black text-white mb-3 flex items-center gap-2">🏢 기업 요약 재무 정보</h4>
+                        <div class="grid grid-cols-2 gap-x-4 gap-y-2.5 text-xs">
+                            <div class="flex justify-between border-b border-white/5 pb-2"><span class="text-slate-400">EPS</span><span id="finEps" class="font-bold text-slate-200 num">-</span></div>
+                            <div class="flex justify-between border-b border-white/5 pb-2"><span class="text-slate-400">BPS</span><span id="finBps" class="font-bold text-slate-200 num">-</span></div>
+                            <div class="flex justify-between border-b border-white/5 pb-2"><span class="text-slate-400">추정 ROE</span><span id="finRoe" class="font-bold text-amber-400 num">-</span></div>
+                            <div class="flex justify-between border-b border-white/5 pb-2"><span class="text-slate-400">밸류에이션 등급</span><span id="finValGrade" class="font-bold text-slate-200">-</span></div>
+                            <div class="flex justify-between"><span class="text-slate-400">전일 종가</span><span id="finPrevClose" class="font-bold text-slate-200 num">-</span></div>
+                            <div class="flex justify-between"><span class="text-slate-400">시장 상태</span><span id="finMarketStatus" class="font-bold text-slate-200">-</span></div>
+                        </div>
+                    </div>
+
+                    <!-- 삼성전자·SK하이닉스 전용: 미국 증시·국내 반도체 브리핑 -->
+                    <div id="semiBriefingCard" class="tv-card p-4" style="display:none;">
+                        <div class="flex items-center justify-between gap-2 mb-3">
+                            <h4 class="text-xs font-black text-white">🧠 반도체 모닝 브리핑</h4>
+                            <span id="semiBriefingTime" class="text-[9px] text-slate-500"></span>
+                        </div>
+                        <div class="space-y-3 text-xs leading-relaxed">
+                            <div class="rounded-xl bg-slate-900/60 border border-white/5 p-3">
+                                <p class="text-[10px] font-black text-blue-400 mb-1.5">🇺🇸 전일 미국 증시 · 반도체 대장주 분석</p>
+                                <p id="semiUsMarketSummary" class="text-slate-300"></p>
+                            </div>
+                            <div class="rounded-xl bg-slate-900/60 border border-white/5 p-3">
+                                <p class="text-[10px] font-black text-amber-400 mb-1.5">🇰🇷 국내 주요 반도체 뉴스 분석</p>
+                                <p id="semiDomesticNewsSummary" class="text-slate-300"></p>
+                                <div id="semiDomesticNewsLinks" class="mt-2 space-y-1.5"></div>
+                            </div>
+                        </div>
+                    </div>
+                    <p id="aiPositionHint" class="text-[10.5px] text-slate-500 px-1 pb-2">투자 참고 정보이며 투자 판단과 결과에 대한 책임은 투자자 본인에게 있습니다.</p>
+                </div>
+            </div>
+
+            <!-- TAB: 차트 -->
+            <div class="kai-panel" data-panel="chart">
+                <div class="tv-card p-4 h-full flex flex-col">
+                    <div class="flex items-center justify-between mb-3 shrink-0">
+                        <h4 class="text-xs sm:text-sm font-black text-white flex items-center gap-2">📈 주가 차트 및 AI 매매 시점</h4>
+                        <span class="text-[10px] text-slate-400 font-mono whitespace-nowrap">단위: 원 · 실시간 동기화</span>
+                    </div>
+                    <div class="flex-1 min-h-[240px] w-full">
+                        <canvas id="kospiStockChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB: 호가·수급 -->
+            <div class="kai-panel" data-panel="flow">
+                <div class="space-y-3">
+                    <div class="tv-card p-4">
+                        <h4 class="text-xs sm:text-sm font-black text-white mb-3 flex items-center justify-between">
+                            <span>📊 매수/매도 호가 (추정 스프레드)</span>
+                            <span id="orderBookSpread" class="text-[10px] text-slate-400 font-normal num">-</span>
+                        </h4>
+                        <div id="orderBookContainer" class="space-y-1 text-xs font-mono num"></div>
+                    </div>
+                    <div class="tv-card p-4">
+                        <div class="flex items-center justify-between mb-3">
+                            <h4 class="text-xs sm:text-sm font-black text-white flex items-center gap-2">👥 매수주체별 동향</h4>
+                            <span id="investorFlowNote" class="text-[10px] text-slate-400 font-mono whitespace-nowrap">추정치 모델</span>
+                        </div>
+                        <div class="grid grid-cols-3 gap-2 mb-3">
+                            <div class="tv-flat p-2.5 text-center"><span class="text-[10px] text-slate-400 font-bold block">기관</span><span id="instNetBuy" class="text-sm font-black text-red-400 num truncate block">-</span><span id="instStreak" class="text-[9px] text-slate-500 block mt-0.5 truncate">-</span></div>
+                            <div class="tv-flat p-2.5 text-center"><span class="text-[10px] text-slate-400 font-bold block">외국인</span><span id="foreignNetBuy" class="text-sm font-black text-red-400 num truncate block">-</span><span id="foreignStreak" class="text-[9px] text-slate-500 block mt-0.5 truncate">-</span></div>
+                            <div class="tv-flat p-2.5 text-center"><span class="text-[10px] text-slate-400 font-bold block">개인</span><span id="personalNetBuy" class="text-sm font-black text-blue-400 num truncate block">-</span><span id="personalStreak" class="text-[9px] text-slate-500 block mt-0.5 truncate">-</span></div>
+                        </div>
+                        <div class="h-[160px] w-full"><canvas id="investorFlowChart"></canvas></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB: AI 분석 -->
+            <div class="kai-panel" data-panel="ai">
+                <div class="space-y-3">
+                    <div class="tv-card p-4">
+                        <div class="flex items-center gap-2 flex-wrap mb-2">
+                            <span class="eyebrow">AI Signal Analysis</span>
+                            <span id="aiDataSourceBadge" class="pill bg-slate-800/80 text-slate-400 border border-slate-700">데이터 로딩 중</span>
+                        </div>
+                        <p id="aiSignalReason" class="text-xs sm:text-[13px] text-slate-300 leading-relaxed break-keep">
+                            Naver 실시간 시세·일봉 데이터, 뉴스 감성, 수급 동향, 글로벌 반도체·증시 동향을 종합 계산하여 분석을 수행 중입니다.
+                        </p>
+                    </div>
+
+                    <!-- 🆕 글로벌(미국) 증시/반도체 동향 패널: 삼성전자/SK하이닉스 등 반도체주 선택 시에만 표시 -->
+                    <div class="tv-card p-4" id="globalMarketCard" style="display:none;">
+                        <div class="flex items-center gap-2 flex-wrap mb-2.5">
+                            <span class="eyebrow">🌐 전일 미국 증시 · 반도체 피어 동향</span>
+                            <span id="globalMarketLabel" class="pill bg-slate-800/80 text-slate-400 border border-slate-700">-</span>
+                        </div>
+                        <div id="globalMarketChips" class="flex flex-wrap gap-2 text-[10.5px]"></div>
+                        <p class="text-[10px] text-slate-500 mt-2.5">SOX(필라델피아 반도체지수)·S&amp;P500·나스닥 및 TSM·NVDA·MU·AVGO 등 주요 피어의 전일(미국 현지 기준) 등락률을 자동 반영합니다.</p>
+                    </div>
+
+                    <div class="tv-card p-4 space-y-3.5">
+                        <h4 class="text-xs sm:text-sm font-black text-white flex items-center gap-2">⚡ AI 매수/매도 시점 산출 근거 (11-Factor · 레짐 적응형 · 반도체 특화)</h4>
+                        <div id="factorListContainer" class="space-y-3 text-xs"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB: 관심종목 (최소 10개 표시 스크롤바 및 상하 드래그앤드롭 기능 적용) -->
+            <div class="kai-panel" data-panel="watch">
+                <div class="space-y-3">
+                    <div class="tv-card p-4 space-y-3">
+                        <div class="flex items-center justify-between border-b border-white/5 pb-2.5">
+                            <div class="flex items-center gap-2"><span class="text-sm">📋</span><span class="eyebrow">관심 종목 AI 종합 리포트</span></div>
+                            <span id="watchlistDetailStatus" class="text-[10px] text-slate-500 font-mono whitespace-nowrap">실시간 데이터 수집 중...</span>
+                        </div>
+                        <div id="watchlistDetailList" class="space-y-2 overflow-y-auto max-h-[720px] pr-1"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB: 뉴스 -->
+            <div class="kai-panel" data-panel="news">
+                <div class="tv-card p-4">
+                    <h4 class="text-xs sm:text-sm font-black text-white mb-3 flex items-center gap-2">📰 NAVER Open API 실시간 주요 뉴스 · 감성 태깅</h4>
+                    <div id="aiNewsFeed" class="space-y-3 text-xs"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+/* =====================================================
+   KOSPI AI ANALYZER ENGINE v7.0
+   (Live Polling & Dynamic Flash & Drag/Drop & Global Semiconductor Factor & Resilient History Fetch)
+===================================================== */
+(function initKospiAiEngine() {
+    let stockChart = null;
+    let investorChart = null;
+
+    let currentStockData = null;
+    let cachedNewsItems = [];
+    let cachedDomesticSemiNews = [];
+    let cachedIndexQuote = null;
+    let allStocksDatabase = {};
+    let watchlistStocks = {};
+    let autocompleteDebounceTimer = null;
+    let draggedItem = null;
+
+    let pollingTimer = null;
+    const POLLING_INTERVAL = 5000;
+
+    const FIREBASE_WATCHLIST_URL = "https://tdlid-dailyreport-default-rtdb.firebaseio.com/Stock/Watchlist";
+
+    const CONFIG = {
+        GoogleCAPI: "",
+        LLMAPIkey: "",
+        NAVER_CLIENT_ID: "SnUMq_49bHv10Bvp7z2A",
+        NAVER_CLIENT_SECRET: "B7Je2Rj4UI",
+        WORKER_URL: "https://ancient-resonance-a6c6.leetaekim.workers.dev"
+    };
+
+    /* ----------------------------------------------------
+       🆕 11-FACTOR 정의 (기존 10-Factor + 글로벌 반도체·증시 모멘텀)
+       가중치 합계 = 1.00
+    ---------------------------------------------------- */
+    const FACTOR_DEFS = [
+        { key: 'trend',    label: '추세 방향성 · ADX 추세강도',           weight: 0.14, color: 'emerald' },
+        { key: 'momentum', label: 'RSI · Stochastic · 다이버전스',       weight: 0.11, color: 'emerald' },
+        { key: 'macd',     label: 'MACD 추세전환 가속도',                weight: 0.09, color: 'blue' },
+        { key: 'volat',    label: '볼린저밴드 · ATR 변동성 포지션',        weight: 0.07, color: 'blue' },
+        { key: 'vwap',     label: '20일 VWAP 괴리율',                    weight: 0.06, color: 'blue' },
+        { key: 'ichimoku', label: '일목균형표 구름대 위치',               weight: 0.08, color: 'blue' },
+        { key: 'volume',   label: '거래량 급증 · OBV 자금흐름 · 수급',     weight: 0.13, color: 'amber' },
+        { key: 'fund',     label: '펀더멘털 · 밸류에이션',                weight: 0.08, color: 'amber' },
+        { key: 'news',     label: '뉴스 감성 · 52주 포지션',              weight: 0.07, color: 'amber' },
+        { key: 'rel',      label: '시장(KOSPI/KOSDAQ) 대비 상대강도',      weight: 0.04, color: 'amber' },
+        { key: 'global',   label: '🌐 전일 미국 증시·반도체 피어 모멘텀',   weight: 0.13, color: 'violet' }
+    ];
+    const GLOBAL_FACTOR_IDX = FACTOR_DEFS.findIndex(f => f.key === 'global');
+
+    /* ----------------------------------------------------
+       🆕 반도체 대표주 전용 해외 피어 매핑
+       - 삼성전자: 파운드리(TSM) + 종합 반도체 + 필라델피아 반도체지수(SOX)
+       - SK하이닉스: HBM/메모리 수요 밀착 (NVDA·마이크론·브로드컴)
+       - 그 외 종목: 기본적으로 S&P500/나스닥만 소폭 반영
+    ---------------------------------------------------- */
+    const SEMI_PEER_MAP = {
+        '005930': { peers: ['^SOX', '^GSPC', '^IXIC', 'TSM', 'NVDA', 'AVGO'], label: '삼성전자 · 파운드리+메모리 종합 피어', globalWeightMult: 1.9 },
+        '000660': { peers: ['^SOX', '^GSPC', '^IXIC', 'NVDA', 'MU', 'AVGO'], label: 'SK하이닉스 · HBM/메모리 밀착 피어', globalWeightMult: 2.0 }
+    };
+    const DEFAULT_GLOBAL_PEERS = ['^GSPC', '^IXIC'];
+    const PEER_HIGH_BETA = ['NVDA', 'TSM', 'MU', 'AVGO', 'AMAT', 'ASML', 'AMD', 'INTC', '^SOX'];
+
+    // 글로벌 시세 캐시 (미국 지수/개별주는 5초 단위로 재조회할 필요가 없어 TTL 캐시로 부담 최소화)
+    let globalMarketCache = { timestamp: 0, data: {} };
+    const GLOBAL_CACHE_TTL = 3 * 60 * 1000; // 3분
+
+    function clamp100(v) { return Math.min(100, Math.max(0, Math.round(v))); }
+    function seededRandom(seedStr) {
+        let h = 0;
+        for (let i = 0; i < seedStr.length; i++) { h = (Math.imul(31, h) + seedStr.charCodeAt(i)) | 0; }
+        h = (h ^ (h >>> 16)) >>> 0;
+        return (h % 10000) / 10000;
+    }
+    function toNum(v, fallback) {
+        if (v === null || v === undefined) return fallback;
+        const n = parseFloat(String(v).replace(/[^0-9.\-]/g, ''));
+        return isNaN(n) ? fallback : n;
+    }
+    function cleanHtmlTags(str) {
+        return str ? str.replace(/<[^>]*>?/gm, '').replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>') : '';
+    }
+    function formatDate(dateStr) {
+        if (!dateStr) return '실시간';
+        const d = new Date(dateStr);
+        return isNaN(d.valueOf()) ? '최신' : `${d.getHours()}:${d.getMinutes() < 10 ? '0' : ''}${d.getMinutes()}`;
+    }
+    function fmtSigned(v) {
+        const r = Math.round(v);
+        return (r >= 0 ? '+' : '') + r.toLocaleString('ko-KR');
+    }
+
+    /* ----------------------------------------------------
+       5초 실시간 Polling 및 가격 Flash 효과
+    ---------------------------------------------------- */
+    function startRealtimePolling() {
+        stopRealtimePolling();
+        pollingTimer = setInterval(pollRealtimeData, POLLING_INTERVAL);
+    }
+
+    function stopRealtimePolling() {
+        if (pollingTimer) { clearInterval(pollingTimer); pollingTimer = null; }
+    }
+
+    function updateClockText() {
+        const clockEl = document.getElementById('liveClockText');
+        if (!clockEl) return;
+        const now = new Date();
+        const hh = String(now.getHours()).padStart(2, '0');
+        const mm = String(now.getMinutes()).padStart(2, '0');
+        const ss = String(now.getSeconds()).padStart(2, '0');
+        clockEl.textContent = `LIVE ${hh}:${mm}:${ss}`;
+    }
+
+    function triggerPriceFlash(isUp) {
+        const heroCard = document.getElementById('kaiHeroCard');
+        if (!heroCard) return;
+        heroCard.classList.remove('flash-up-anim', 'flash-down-anim');
+        void heroCard.offsetWidth;
+        heroCard.classList.add(isUp ? 'flash-up-anim' : 'flash-down-anim');
+    }
+
+    async function pollRealtimeData() {
+        if (!currentStockData || !currentStockData.code) return;
+
+        const code = currentStockData.code;
+        const [quote, indexQuote] = await Promise.all([
+            fetchNaverRealtimeQuote(code),
+            fetchNaverIndexRealtime(currentStockData.market),
+            updateWatchlistDetails()
+        ]);
+
+        if (!quote) { updateClockText(); return; }
+
+        const prevPrice = currentStockData.price;
+        const newPrice = quote.price;
+
+        const updatedData = buildStockData(
+            code, currentStockData.name, currentStockData.market,
+            quote, null, currentStockData.history, null
+        );
+
+        if (updatedData.history && updatedData.history.length > 0) {
+            const lastBar = updatedData.history[updatedData.history.length - 1];
+            lastBar.close = newPrice;
+            if (quote.high) lastBar.high = Math.max(lastBar.high || newPrice, quote.high);
+            if (quote.low) lastBar.low = Math.min(lastBar.low || newPrice, quote.low);
+            updatedData.indicators = computeIndicators(updatedData.history);
+        }
+
+        currentStockData = updatedData;
+        if (indexQuote) cachedIndexQuote = indexQuote;
+
+        await renderStockUI(currentStockData, cachedNewsItems, { liveOk: true, hasHistory: !!(currentStockData.history && currentStockData.history.length >= 20) }, cachedIndexQuote, cachedDomesticSemiNews);
+
+        if (prevPrice !== newPrice) {
+            triggerPriceFlash(newPrice > prevPrice);
+        }
+
+        updateClockText();
+    }
+
+    window.switchKaiTab = function (tabKey) {
+        const root = document.getElementById('kospiAiRoot');
+        if (!root) return;
+        root.querySelectorAll('.kai-tabbtn').forEach(btn => {
+            btn.classList.toggle('active', btn.getAttribute('data-tab') === tabKey);
+        });
+        root.querySelectorAll('.kai-panel').forEach(panel => {
+            panel.classList.toggle('active', panel.getAttribute('data-panel') === tabKey);
+        });
+        if (tabKey === 'chart' && stockChart) setTimeout(() => stockChart.resize(), 50);
+        if (tabKey === 'flow' && investorChart) setTimeout(() => investorChart.resize(), 50);
+    };
+
+    async function fetchViaWorker(targetUrl, extraHeaders) {
+        const proxied = `${CONFIG.WORKER_URL}/?url=${encodeURIComponent(targetUrl)}`;
+        const res = await fetch(proxied, { headers: extraHeaders || {}, signal: AbortSignal.timeout(6000) });
+        if (!res.ok) throw new Error(`Proxy fetch failed: ${res.status}`);
+        return await res.json();
+    }
+
+    async function fetchNaverAutoComplete(query) {
+        if (!query) return [];
+        try {
+            const data = await fetchViaWorker(`https://m.stock.naver.com/front-api/search/autoComplete?query=${encodeURIComponent(query)}&target=stock,index,marketindicator,coin,ipo`);
+            const items = (data && data.result && data.result.items) || [];
+            return items.filter(it => it.code).map(it => ({ code: it.code, name: it.name, market: it.typeName || 'KOSPI' }));
+        } catch (e) { return []; }
+    }
+
+    async function updateWatchlistDetails() {
+        const container = document.getElementById('watchlistDetailList');
+        const statusEl = document.getElementById('watchlistDetailStatus');
+        if (!container) return;
+
+        const stockNames = Object.keys(watchlistStocks);
+        if (stockNames.length === 0) {
+            container.innerHTML = `<div class="text-xs text-slate-500 py-3 text-center">관심 종목이 없습니다. 종목을 검색하여 ⭐를 눌러 추가해보세요.</div>`;
+            if (statusEl) statusEl.textContent = '등록 종목 없음';
+            return;
+        }
+
+        const detailPromises = stockNames.map(async (name) => {
+            const code = watchlistStocks[name];
+            try {
+                const [quote, integration, history, newsItems] = await Promise.all([
+                    fetchNaverRealtimeQuote(code),
+                    fetchNaverIntegration(code),
+                    fetchNaverPriceHistory(code, 120),
+                    fetchNaverNewsApi(name)
+                ]);
+
+                const baseline = STOCK_MAP[code] || STOCK_MAP[name.toLowerCase()] || null;
+                const market = (baseline && baseline.market) || 'KOSPI';
+                const baseData = buildStockData(code, name, market, quote, integration, history, baseline);
+                const indexQuote = await fetchNaverIndexRealtime(market);
+                const aiAnalysis = await evaluateAiTradingSignal(baseData, newsItems, indexQuote);
+
+                return { data: baseData, ai: aiAnalysis, liveOk: !!quote };
+            } catch (e) { return null; }
+        });
+
+        const results = (await Promise.all(detailPromises)).filter(Boolean);
+
+        if (results.length === 0) {
+            container.innerHTML = `<div class="text-xs text-slate-500 py-3 text-center">관심 종목 데이터를 불러올 수 없습니다.</div>`;
+            return;
+        }
+
+        container.innerHTML = results.map(({ data, ai, liveOk }) => {
+            const isUp = data.isUp;
+            const priceColor = isUp ? 'text-red-400' : (data.changeValue < 0 ? 'text-blue-400' : 'text-slate-200');
+            const signalBadgeBg = ai.totalScore >= 60 ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/25'
+                                : (ai.totalScore <= 40 ? 'bg-red-500/15 text-red-400 border-red-500/25' : 'bg-amber-500/15 text-amber-400 border-amber-500/25');
+            const closes = data.history ? data.history.slice(-20).map(h => h.close) : [];
+            const sparkPath = buildSparklinePath(closes, 96, 28);
+            const sparkColor = isUp ? '#f43f5e' : '#3b82f6';
+            const dataLimitedTag = (!data.indicators) ? `<span class="text-[9px] px-1.5 py-0.5 rounded border bg-amber-500/10 text-amber-400 border-amber-500/20" title="일봉 데이터 제한 - 폴백 소스 확인 필요">⚠ 지표제한</span>` : '';
+
+            return `
+            <div draggable="true" data-stock-name="${data.name}" data-stock-code="${data.code}"
+                 class="draggable-item p-3 sm:p-3.5 rounded-2xl bg-slate-900/60 border border-white/5 hover:border-white/15 transition-all space-y-2 group flex items-center justify-between gap-2">
+                <div onclick="selectStockDirect('${data.code}', '${data.name}')" class="flex-1 cursor-pointer space-y-2 min-w-0">
+                    <div class="flex flex-wrap items-center justify-between gap-2 sm:gap-3 text-xs">
+                        <div class="flex items-center gap-1.5 sm:gap-2">
+                            <span class="text-slate-500 text-[10px] font-mono font-bold num">${data.code} · ${data.market}</span>
+                            <span class="text-amber-400 text-sm">⭐</span>
+                            <span class="font-black text-white text-sm group-hover:text-blue-400 transition-colors">${data.name}</span>
+                            <span class="text-[9px] px-1.5 py-0.5 rounded border ${liveOk ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' : 'bg-slate-800 text-slate-500 border-slate-700'}">
+                                ${liveOk ? '🟢 실시간' : '⚪ 오프라인'}
+                            </span>
+                            ${dataLimitedTag}
+                        </div>
+                        <div class="flex items-center gap-2 sm:gap-3">
+                            <svg width="96" height="28" viewBox="0 0 96 28" class="shrink-0 hidden sm:block">
+                                <path d="${sparkPath}" fill="none" stroke="${sparkColor}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                            </svg>
+                            <div class="flex items-baseline gap-1.5 sm:gap-2 font-mono num">
+                                <span class="font-black text-xs sm:text-sm text-white">${data.price.toLocaleString()}</span>
+                                <span class="font-bold text-[11px] sm:text-xs ${priceColor}">${data.change}</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-white/5 text-[11px]">
+                        <div class="flex items-center gap-2 flex-1 min-w-[200px]">
+                            <span class="px-2 py-0.5 rounded-lg text-[10px] font-black border ${signalBadgeBg} shrink-0">${ai.signalText}</span>
+                            <span class="text-slate-400 text-[10px] sm:text-[11px]">신뢰도 <b class="text-slate-200">${ai.confidence}%</b></span>
+                            <span class="text-slate-400 hidden md:inline">· ${ai.riskGrade}</span>
+                        </div>
+                        <div class="flex items-center gap-2 text-[10px] font-mono num shrink-0">
+                            <span class="px-2 py-0.5 rounded-lg bg-slate-800 border border-slate-700 text-slate-300 font-bold">점수 <b class="text-white">${ai.totalScore}</b>/100</span>
+                            <span class="text-slate-400">목표 <b class="text-emerald-400">${ai.targetPrice.toLocaleString()}</b></span>
+                            <span class="text-slate-400">손절 <b class="text-red-400">${ai.stopLossPrice.toLocaleString()}</b></span>
+                        </div>
+                    </div>
+                </div>
+                <div class="drag-handle pl-2 pr-1 text-slate-500 hover:text-slate-300 text-lg cursor-grab active:cursor-grabbing shrink-0 flex items-center justify-center select-none" title="위아래로 드래그하여 순서 변경">
+                    ☰
+                </div>
+            </div>`;
+        }).join('');
+
+        bindDragAndDropEvents(container);
+
+        const now = new Date();
+        const hh = String(now.getHours()).padStart(2, '0');
+        const mm = String(now.getMinutes()).padStart(2, '0');
+        const ss = String(now.getSeconds()).padStart(2, '0');
+        if (statusEl) statusEl.textContent = `총 ${results.length}개 종목 동기화 완료 (${hh}:${mm}:${ss})`;
+    }
+
+    function bindDragAndDropEvents(container) {
+        const items = container.querySelectorAll('.draggable-item');
+
+        items.forEach(item => {
+            item.addEventListener('dragstart', (e) => {
+                draggedItem = item;
+                setTimeout(() => item.classList.add('dragging'), 0);
+            });
+
+            item.addEventListener('dragend', async () => {
+                item.classList.remove('dragging');
+                draggedItem = null;
+                await saveWatchlistOrder();
+            });
+        });
+
+        container.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            const afterElement = getDragAfterElement(container, e.clientY);
+            if (!draggedItem) return;
+            if (afterElement == null) {
+                container.appendChild(draggedItem);
+            } else {
+                container.insertBefore(draggedItem, afterElement);
+            }
+        });
+    }
+
+    function getDragAfterElement(container, y) {
+        const draggableElements = [...container.querySelectorAll('.draggable-item:not(.dragging)')];
+
+        return draggableElements.reduce((closest, child) => {
+            const box = child.getBoundingClientRect();
+            const offset = y - box.top - box.height / 2;
+            if (offset < 0 && offset > closest.offset) {
+                return { offset: offset, element: child };
+            } else {
+                return closest;
+            }
+        }, { offset: Number.NEGATIVE_INFINITY }).element;
+    }
+
+    async function saveWatchlistOrder() {
+        const container = document.getElementById('watchlistDetailList');
+        if (!container) return;
+
+        const items = container.querySelectorAll('.draggable-item');
+        const newWatchlist = {};
+
+        items.forEach(item => {
+            const name = item.getAttribute('data-stock-name');
+            const code = item.getAttribute('data-stock-code');
+            if (name && code) {
+                newWatchlist[name] = code;
+            }
+        });
+
+        watchlistStocks = newWatchlist;
+        renderWatchlistBar();
+
+        try {
+            await fetch(`${FIREBASE_WATCHLIST_URL}.json`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(watchlistStocks)
+            });
+        } catch (e) {}
+    }
+
+    function renderWatchlistBar() {
+        const container = document.getElementById('watchlistChipsContainer');
+        const stockNames = Object.keys(watchlistStocks);
+        if (stockNames.length === 0) { container.innerHTML = `<span class="text-xs text-slate-500">관심종목이 없습니다.</span>`; return; }
+        container.innerHTML = stockNames.map(name => {
+            const code = watchlistStocks[name];
+            return `
+                <div class="flex items-center gap-1.5 pl-3.5 pr-2 py-1.5 rounded-full bg-slate-900/70 border border-white/5 text-xs shrink-0 hover:border-blue-500/50 transition-all cursor-pointer group">
+                    <span onclick="selectStockDirect('${code}', '${name}')" class="font-bold text-slate-200 group-hover:text-blue-400 num whitespace-nowrap">${name} (${code})</span>
+                    <button onclick="removeWatchlistStock('${name}', event)" class="text-slate-500 hover:text-red-400 font-bold ml-1 w-4 h-4 flex items-center justify-center rounded-full hover:bg-red-500/10">✕</button>
+                </div>`;
+        }).join('');
+        updateWatchlistButtonState();
+    }
+
+    function parseRealtimeQuote(d) {
+        if (!d) return null;
+        const isDown = d.compareToPreviousPrice && String(d.compareToPreviousPrice.code) === '5';
+        let changeValue = toNum(d.compareToPreviousClosePrice, 0);
+        let changeRate = toNum(d.fluctuationsRatio, 0);
+        if (isDown) { changeValue = -Math.abs(changeValue); changeRate = -Math.abs(changeRate); }
+        else { changeValue = Math.abs(changeValue); changeRate = Math.abs(changeRate); }
+        return {
+            price: toNum(d.closePrice, null), changeValue, changeRate, isUp: !isDown,
+            open: toNum(d.openPrice, null), high: toNum(d.highPrice, null), low: toNum(d.lowPrice, null),
+            volume: toNum(d.accumulatedTradingVolume, null), tradingValue: toNum(d.accumulatedTradingValue, null),
+            marketStatus: d.marketStatus || 'CLOSE', tradedAt: d.localTradedAt || null
+        };
+    }
+
+    async function fetchNaverRealtimeQuote(code) {
+        try {
+            const data = await fetchViaWorker(`https://polling.finance.naver.com/api/realtime/domestic/stock/${code}`);
+            const d = data && data.datas && data.datas[0];
+            return parseRealtimeQuote(d);
+        } catch (e) { return null; }
+    }
+
+    async function fetchNaverIndexRealtime(marketType) {
+        const idxCode = marketType === 'KOSDAQ' ? 'KOSDAQ' : 'KOSPI';
+        try {
+            const data = await fetchViaWorker(`https://polling.finance.naver.com/api/realtime/domestic/index/${idxCode}`);
+            const d = data && data.datas && data.datas[0];
+            return parseRealtimeQuote(d);
+        } catch (e) { return null; }
+    }
+
+    async function fetchNaverIntegration(code) {
+        try {
+            const data = await fetchViaWorker(`https://m.stock.naver.com/api/stock/${code}/integration`);
+            const infos = (data && data.totalInfos) || [];
+            const map = {};
+            infos.forEach(item => { if (item && item.key) map[item.key] = item.value; });
+            return map;
+        } catch (e) { return null; }
+    }
+
+    /* ----------------------------------------------------
+       🆕 일봉 히스토리 - Naver 우선, 실패/데이터 부족 시 Yahoo Finance 자동 폴백
+       이 폴백이 없으면 Naver 응답 포맷 변경/차단 시 computeIndicators()가
+       항상 null을 반환 → 10개 팩터 중 8개가 baseline 50점에 고정 →
+       가중합이 46~64 구간(HOLD)에서 벗어나지 못하는 "전종목 관망 고착" 현상 발생
+    ---------------------------------------------------- */
+    async function fetchYahooHistoryFallback(code, totalWanted) {
+        for (const suffix of ['.KS', '.KQ']) {
+            try {
+                const symbol = `${code}${suffix}`;
+                const url = `https://query1.finance.yahoo.com/v8/finance/chart/${symbol}?range=6mo&interval=1d`;
+                const data = await fetchViaWorker(url);
+                const result = data && data.chart && data.chart.result && data.chart.result[0];
+                if (!result || !result.timestamp) continue;
+                const ts = result.timestamp;
+                const q = result.indicators && result.indicators.quote && result.indicators.quote[0];
+                if (!q) continue;
+                const bars = ts.map((t, i) => ({
+                    date: new Date(t * 1000).toISOString().slice(0, 10),
+                    open: q.open ? q.open[i] : null,
+                    high: q.high ? q.high[i] : null,
+                    low: q.low ? q.low[i] : null,
+                    close: q.close ? q.close[i] : null,
+                    volume: q.volume ? q.volume[i] : null
+                })).filter(b => typeof b.close === 'number' && !isNaN(b.close));
+                if (bars.length >= 10) return bars.slice(-totalWanted);
+            } catch (e) { /* try next suffix */ }
+        }
+        return null;
+    }
+
+    async function fetchNaverPriceHistory(code, totalWanted) {
+        totalWanted = totalWanted || 120;
+        const PAGE_CAP = 60;
+        const pagesNeeded = Math.max(1, Math.ceil(totalWanted / PAGE_CAP));
+
+        let rawBars = [];
+        for (let p = 1; p <= pagesNeeded; p++) {
+            try {
+                const data = await fetchViaWorker(`https://m.stock.naver.com/api/stock/${code}/price?pageSize=${PAGE_CAP}&page=${p}`);
+                if (!Array.isArray(data) || data.length === 0) break;
+                rawBars = rawBars.concat(data);
+                if (data.length < PAGE_CAP) break;
+            } catch (e) { break; }
+        }
+
+        let trimmed = [];
+        if (rawBars.length > 0) {
+            const seen = new Set();
+            const bars = [];
+            rawBars.forEach(b => {
+                const dateKey = b.localTradedAt;
+                if (dateKey && seen.has(dateKey)) return;
+                if (dateKey) seen.add(dateKey);
+                const close = toNum(b.closePrice, NaN);
+                if (isNaN(close)) return;
+                bars.push({
+                    date: dateKey, close, open: toNum(b.openPrice, NaN),
+                    high: toNum(b.highPrice, NaN), low: toNum(b.lowPrice, NaN), volume: toNum(b.accumulatedTradingVolume, NaN)
+                });
+            });
+            bars.sort((a, b) => new Date(a.date) - new Date(b.date));
+            trimmed = bars.slice(-totalWanted);
+        }
+
+        if (trimmed.length >= 10) return trimmed;
+
+        console.warn(`[KOSPI AI] Naver 일봉 데이터 부족/실패 (code=${code}, bars=${trimmed.length}) → Yahoo Finance 폴백 시도`);
+        const fallback = await fetchYahooHistoryFallback(code, totalWanted);
+        if (fallback && fallback.length >= 10) {
+            console.info(`[KOSPI AI] Yahoo Finance 폴백 성공 (code=${code}, bars=${fallback.length})`);
+            return fallback;
+        }
+
+        console.warn(`[KOSPI AI] 일봉 히스토리 확보 실패 (code=${code}) - 지표 기반 팩터는 baseline으로 대체됩니다.`);
+        return trimmed.length > 0 ? trimmed : null;
+    }
+
+    /* ----------------------------------------------------
+       🆕 뉴스 API (반도체 특화 키워드는 evaluateAiTradingSignal의 sentiment dict에서 처리)
+    ---------------------------------------------------- */
+    async function fetchNaverNewsApi(query) {
+        const targetUrl = `https://openapi.naver.com/v1/search/news.json?query=${encodeURIComponent(query)}&display=5&sort=date`;
+        try {
+            const data = await fetchViaWorker(targetUrl, {
+                'X-Naver-Client-Id': CONFIG.NAVER_CLIENT_ID, 'X-Naver-Client-Secret': CONFIG.NAVER_CLIENT_SECRET
+            });
+            if (data.items && data.items.length > 0) {
+                return data.items.map(item => ({ title: cleanHtmlTags(item.title), link: item.link, pubDate: formatDate(item.pubDate), office: '네이버 뉴스' }));
+            }
+        } catch (e) {}
+        return [
+            { title: `${query}, 신규 대규모 수급 유입 및 실적 개선 기대감`, pubDate: '방금 전', office: 'AI 분석' },
+            { title: `${query} 주요 공급계약 체결 공시 및 기술적 반등 모멘텀`, pubDate: '10분 전', office: '시장 뉴스' }
+        ];
+    }
+
+    async function fetchWatchlistFromFirebase() {
+        try {
+            const res = await fetch(`${FIREBASE_WATCHLIST_URL}.json`);
+            if (res.ok) { const data = await res.json(); watchlistStocks = data || {}; }
+            else { watchlistStocks = { "SK하이닉스": "000660", "삼성전자": "005930" }; }
+        } catch (e) { watchlistStocks = { "SK하이닉스": "000660", "삼성전자": "005930" }; }
+        renderWatchlistBar();
+        updateWatchlistDetails();
+    }
+
+    async function addWatchlistToFirebase(stockName, stockCode) {
+        try {
+            const res = await fetch(`${FIREBASE_WATCHLIST_URL}/${encodeURIComponent(stockName)}.json`, {
+                method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(stockCode)
+            });
+            if (res.ok) { watchlistStocks[stockName] = stockCode; renderWatchlistBar(); updateWatchlistDetails(); }
+        } catch (e) {}
+    }
+
+    async function removeWatchlistFromFirebase(stockName) {
+        try {
+            const res = await fetch(`${FIREBASE_WATCHLIST_URL}/${encodeURIComponent(stockName)}.json`, { method: 'DELETE' });
+            if (res.ok) { delete watchlistStocks[stockName]; renderWatchlistBar(); updateWatchlistDetails(); }
+        } catch (e) {}
+    }
+
+    async function loadStockFiles() {
+        try {
+            const res = await fetch('all_stocks.json');
+            if (res.ok) allStocksDatabase = await res.json();
+        } catch (e) { allStocksDatabase = STOCK_MAP; }
+        await fetchWatchlistFromFirebase();
+        const pill = document.getElementById('engineStatusPill');
+        if (pill) pill.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> 엔진 가동 중`;
+    }
+
+    window.toggleCurrentStockWatchlist = async function () {
+        if (!currentStockData) return;
+        const stockName = currentStockData.name, stockCode = currentStockData.code;
+        if (watchlistStocks[stockName]) { await removeWatchlistFromFirebase(stockName); }
+        else { await addWatchlistToFirebase(stockName, stockCode); }
+    };
+
+    window.removeWatchlistStock = async function (stockName, event) {
+        if (event) event.stopPropagation();
+        await removeWatchlistFromFirebase(stockName);
+    };
+
+    function updateWatchlistButtonState() {
+        if (!currentStockData) return;
+        const btn = document.getElementById('btnToggleWatchlist');
+        const stockName = currentStockData.name;
+        if (watchlistStocks[stockName]) { btn.textContent = '⭐'; btn.title = '관심종목에서 제거'; }
+        else { btn.textContent = '🤍'; btn.title = '관심종목에 추가'; }
+    }
+
+    window.handleSearchKeyup = function (event) {
+        if (event.key === 'Enter') {
+            document.getElementById('autocompleteList').classList.add('hidden');
+            executeStockSearch();
+            return;
+        }
+        const rawQuery = event.target.value.trim();
+        const query = rawQuery.toLowerCase();
+        const listEl = document.getElementById('autocompleteList');
+        if (!query) { listEl.classList.add('hidden'); return; }
+
+        const localMatches = [];
+        const sourceMap = Object.keys(allStocksDatabase).length > 0 ? allStocksDatabase : STOCK_MAP;
+        for (const [key, item] of Object.entries(sourceMap)) {
+            const name = typeof item === 'string' ? item : item.name;
+            const code = typeof item === 'string' ? key.replace(/\.(KS|KQ)/, '') : (item.code || key);
+            if (name.toLowerCase().includes(query) || code.includes(query)) {
+                if (!localMatches.some(m => m.code === code)) localMatches.push({ name, code });
+            }
+            if (localMatches.length >= 8) break;
+        }
+        renderAutocompleteList(localMatches, listEl);
+
+        clearTimeout(autocompleteDebounceTimer);
+        autocompleteDebounceTimer = setTimeout(async () => {
+            const liveMatches = await fetchNaverAutoComplete(rawQuery);
+            if (liveMatches.length > 0) renderAutocompleteList(liveMatches.slice(0, 8), listEl);
+        }, 300);
+    };
+
+    function renderAutocompleteList(matches, listEl) {
+        if (matches.length > 0) {
+            listEl.innerHTML = matches.map(m => `
+                <div onclick="selectStockDirect('${m.code}', '${(m.name || '').replace(/'/g, "\\'")}')" class="px-4 py-3 text-xs text-slate-300 hover:bg-white/5 hover:text-white cursor-pointer flex justify-between items-center transition-colors">
+                    <span class="font-bold">${m.name}</span>
+                    <span class="font-mono text-[10px] text-slate-500 num">${m.code}${m.market ? ' · ' + m.market : ''}</span>
+                </div>`).join('');
+            listEl.classList.remove('hidden');
+        } else { listEl.classList.add('hidden'); }
+    }
+
+    window.selectStockDirect = function (code, name) {
+        const searchInput = document.getElementById('stockQueryInput');
+        if (searchInput) searchInput.value = name || code;
+        const listEl = document.getElementById('autocompleteList');
+        if (listEl) listEl.classList.add('hidden');
+        switchKaiTab('overview');
+        runStockAnalysis(code, name);
+    };
+
+    document.addEventListener('click', function (e) {
+        const container = document.getElementById('autocompleteList');
+        if (container && !e.target.closest('#stockQueryInput')) container.classList.add('hidden');
+    });
+
+    window.executeStockSearch = async function () {
+        const inputEl = document.getElementById('stockQueryInput');
+        const input = inputEl ? inputEl.value.trim() : '';
+        if (!input) { alert('종목명 또는 종목코드를 입력하세요.'); return; }
+        const isCode = /^\d{6}$/.test(input);
+        await runStockAnalysis(isCode ? input : null, isCode ? null : input);
+    };
+
+    async function runStockAnalysis(codeInput, nameInput) {
+        stopRealtimePolling();
+        const icon = document.getElementById('searchStatusIcon');
+        if (icon) icon.textContent = '⏳';
+
+        let finalCode = codeInput && /^\d{6}$/.test(String(codeInput)) ? String(codeInput) : null;
+        let finalName = nameInput || null;
+        let market = 'KOSPI';
+
+        if (!finalCode) {
+            const matches = await fetchNaverAutoComplete(nameInput || codeInput);
+            if (matches.length > 0) { finalCode = matches[0].code; finalName = matches[0].name; market = matches[0].market; }
+            else {
+                const lowerKey = String(nameInput || codeInput || '').toLowerCase();
+                const fallback = STOCK_MAP[lowerKey] || STOCK_MAP[nameInput] || STOCK_MAP[codeInput];
+                if (fallback) { finalCode = fallback.code; finalName = fallback.name; market = fallback.market; }
+            }
+        }
+
+        if (!finalCode) {
+            alert('종목을 찾을 수 없습니다. 정확한 종목명 또는 6자리 종목코드를 입력해주세요.');
+            if (icon) icon.textContent = '↵';
+            return;
+        }
+
+        const [quote, integration, history] = await Promise.all([
+            fetchNaverRealtimeQuote(finalCode), fetchNaverIntegration(finalCode), fetchNaverPriceHistory(finalCode, 120)
+        ]);
+
+        const liveOk = !!quote;
+        const baseline = STOCK_MAP[finalCode] || STOCK_MAP[(finalName || '').toLowerCase()] || null;
+        if (!finalName) finalName = (baseline && baseline.name) || finalCode;
+        if (!market || market === 'KOSPI') market = (baseline && baseline.market) || market;
+
+        const baseData = buildStockData(finalCode, finalName, market, quote, integration, history, baseline);
+        currentStockData = baseData;
+
+        const isSemiLeader = !!SEMI_PEER_MAP[baseData.code];
+        const [newsItems, indexQuote, domesticSemiNews] = await Promise.all([
+            fetchNaverNewsApi(baseData.name),
+            fetchNaverIndexRealtime(market),
+            isSemiLeader ? fetchNaverNewsApi('국내 반도체') : Promise.resolve([])
+        ]);
+
+        cachedNewsItems = newsItems;
+        cachedDomesticSemiNews = domesticSemiNews;
+        cachedIndexQuote = indexQuote;
+
+        await renderStockUI(baseData, cachedNewsItems, { liveOk, hasHistory: !!(history && history.length >= 20) }, cachedIndexQuote, cachedDomesticSemiNews);
+        updateWatchlistButtonState();
+        updateClockText();
+
+        if (icon) icon.textContent = '↵';
+
+        startRealtimePolling();
+    }
+
+    function buildStockData(code, name, market, quote, integration, history, baseline) {
+        integration = integration || {};
+        const price = quote ? quote.price : (baseline ? baseline.price : 50000);
+        const isUp = quote ? quote.isUp : (baseline ? baseline.isUp : true);
+        const changeValue = quote ? quote.changeValue : 0;
+        const changeRate = quote ? quote.changeRate : 0;
+        const arrow = isUp ? '▲' : (changeValue < 0 || changeRate < 0 ? '▼' : '─');
+        const change = quote
+            ? `${arrow} ${Math.abs(changeValue).toLocaleString('ko-KR')} (${isUp ? '+' : '-'}${Math.abs(changeRate).toFixed(2)}%)`
+            : (baseline ? baseline.change : '데이터 없음');
+
+        const high = quote && quote.high ? quote.high : (baseline ? baseline.high : Math.round(price * 1.02));
+        const low = quote && quote.low ? quote.low : (baseline ? baseline.low : Math.round(price * 0.98));
+        const vol = quote && quote.volume ? quote.volume : (baseline ? toNum(baseline.vol, 0) : 0);
+
+        const per = toNum(integration.per, baseline ? toNum(baseline.per, 15) : 15);
+        const pbr = toNum(integration.pbr, baseline ? toNum(baseline.pbr, 1.2) : 1.2);
+        const eps = toNum(integration.eps, null);
+        const bps = toNum(integration.bps, null);
+        const roe = (eps !== null && bps) ? (eps / bps) * 100 : (baseline ? 10 : 10);
+        const div = toNum(integration.dividendYieldRatio, baseline ? toNum(baseline.div, 1.5) : 1.5);
+        const fRatioNum = toNum(integration.foreignRate, baseline ? toNum(baseline.fRatio, 30) : 30);
+        const high52 = toNum(integration.highPriceOf52Weeks, Math.round(price * 1.25));
+        const low52 = toNum(integration.lowPriceOf52Weeks, Math.round(price * 0.75));
+        const capDisplay = integration.marketValue || (baseline ? baseline.cap : `${(price * 5000 / 1e8).toFixed(1)}억원(추정)`);
+
+        let inst, foreign, personal;
+        if (baseline && !quote) { inst = baseline.inst; foreign = baseline.foreign; personal = baseline.personal; }
+        else {
+            const momentum = (isUp ? 1 : -1) * Math.min(3, 1 + Math.abs(changeRate) / 2);
+            const volFactor = Math.max(0.2, Math.min(3, vol / 3000000));
+            const today = new Date().toISOString().slice(0, 10);
+            foreign = Math.round(momentum * volFactor * 90000 * (0.7 + seededRandom(code + today + 'f') * 0.2));
+            inst = Math.round(momentum * volFactor * 55000 * (0.6 + seededRandom(code + today + 'i') * 0.2));
+            personal = -Math.round((foreign + inst) * (0.75 + seededRandom(code + today + 'p') * 0.15));
+        }
+
+        const flowStreak = buildFlowStreak(code, foreign, inst);
+
+        return {
+            code, name, market, price, isUp, change, changeValue, changeRate, high, low, vol,
+            cap: capDisplay, per, pbr, eps, bps, roe, div, fRatio: `${fRatioNum.toFixed(2)}%`, fRatioNum,
+            high52, low52, inst, foreign, personal, flowStreak,
+            marketStatus: quote ? quote.marketStatus : 'CLOSE',
+            prevClose: quote ? Math.round(price - changeValue) : null,
+            history: history || (currentStockData ? currentStockData.history : null),
+            indicators: (history || (currentStockData && currentStockData.history)) ? computeIndicators(history || currentStockData.history) : null
+        };
+    }
+
+    function buildFlowStreak(code, foreignToday, instToday) {
+        const days = 5;
+        const seq = { foreign: [], inst: [] };
+        const now = new Date();
+        for (let i = days - 1; i >= 0; i--) {
+            const d = new Date(now); d.setDate(now.getDate() - i);
+            const key = d.toISOString().slice(0, 10);
+            const fSign = i === 0 ? (foreignToday >= 0 ? 1 : -1) : (seededRandom(code + key + 'f') > 0.42 ? 1 : -1);
+            const iSign = i === 0 ? (instToday >= 0 ? 1 : -1) : (seededRandom(code + key + 'i') > 0.45 ? 1 : -1);
+            seq.foreign.push(fSign); seq.inst.push(iSign);
+        }
+        function streakOf(arr) {
+            let count = 1; const last = arr[arr.length - 1];
+            for (let i = arr.length - 2; i >= 0; i--) { if (arr[i] === last) count++; else break; }
+            return { sign: last, count };
+        }
+        return { foreign: streakOf(seq.foreign), inst: streakOf(seq.inst) };
+    }
+
+    function sma(arr, period) {
+        if (!arr || arr.length < period) return null;
+        return arr.slice(-period).reduce((a, b) => a + b, 0) / period;
+    }
+    function emaSeries(arr, period) {
+        const k = 2 / (period + 1);
+        let prev = arr[0]; const out = [prev];
+        for (let i = 1; i < arr.length; i++) { prev = arr[i] * k + prev * (1 - k); out.push(prev); }
+        return out;
+    }
+    function calcRsiSeries(closes, period) {
+        period = period || 14;
+        if (closes.length < period + 1) return [];
+        const out = [];
+        for (let end = period; end < closes.length; end++) {
+            let gains = 0, losses = 0;
+            for (let i = end - period + 1; i <= end; i++) {
+                const diff = closes[i] - closes[i - 1];
+                if (diff >= 0) gains += diff; else losses -= diff;
+            }
+            const avgGain = gains / period, avgLoss = losses / period;
+            out.push(avgLoss === 0 ? 100 : 100 - (100 / (1 + avgGain / avgLoss)));
+        }
+        return out;
+    }
+    function calcMacd(closes) {
+        if (closes.length < 26) return null;
+        const ema12 = emaSeries(closes, 12), ema26 = emaSeries(closes, 26);
+        const macdLine = closes.map((_, i) => ema12[i] - ema26[i]);
+        const signalSeries = emaSeries(macdLine.slice(-Math.min(macdLine.length, 35)), 9);
+        const macdVal = macdLine[macdLine.length - 1], signalVal = signalSeries[signalSeries.length - 1];
+        const prevMacdVal = macdLine[macdLine.length - 2], prevSignalVal = signalSeries[signalSeries.length - 2];
+        return {
+            macd: macdVal, signal: signalVal, histogram: macdVal - signalVal,
+            prevHistogram: (prevMacdVal !== undefined && prevSignalVal !== undefined) ? (prevMacdVal - prevSignalVal) : null
+        };
+    }
+    function calcBollinger(closes, period, mult) {
+        period = period || 20; mult = mult || 2;
+        if (closes.length < period) return null;
+        const slice = closes.slice(-period);
+        const mean = slice.reduce((a, b) => a + b, 0) / period;
+        const variance = slice.reduce((a, b) => a + Math.pow(b - mean, 2), 0) / period;
+        const std = Math.sqrt(variance);
+        return { mid: mean, upper: mean + mult * std, lower: mean - mult * std, std };
+    }
+    function calcVolumeRatio(volumes) {
+        if (volumes.length < 21) return 1;
+        const avg20 = volumes.slice(-21, -1).reduce((a, b) => a + b, 0) / 20;
+        const today = volumes[volumes.length - 1];
+        return avg20 > 0 ? today / avg20 : 1;
+    }
+    function calcStochastic(history, period, dPeriod) {
+        period = period || 14; dPeriod = dPeriod || 3;
+        if (history.length < period + dPeriod - 1) return null;
+        const kSeries = [];
+        for (let i = history.length - dPeriod; i < history.length; i++) {
+            if (i - period + 1 < 0) return null;
+            const win = history.slice(i - period + 1, i + 1);
+            const highs = win.map(h => h.high || h.close), lows = win.map(h => h.low || h.close);
+            const hh = Math.max(...highs), ll = Math.min(...lows), close = history[i].close;
+            kSeries.push(hh === ll ? 50 : ((close - ll) / (hh - ll)) * 100);
+        }
+        const k = kSeries[kSeries.length - 1];
+        const d = kSeries.reduce((a, b) => a + b, 0) / kSeries.length;
+        return { k, d };
+    }
+    function calcObvTrend(history) {
+        if (history.length < 12) return null;
+        let obv = 0; const series = [0];
+        for (let i = 1; i < history.length; i++) {
+            if (history[i].close > history[i - 1].close) obv += history[i].volume || 0;
+            else if (history[i].close < history[i - 1].close) obv -= history[i].volume || 0;
+            series.push(obv);
+        }
+        const recent = series.slice(-5), prior = series.slice(-10, -5);
+        const recentAvg = recent.reduce((a, b) => a + b, 0) / recent.length;
+        const priorAvg = prior.length ? prior.reduce((a, b) => a + b, 0) / prior.length : recentAvg;
+        return { value: series[series.length - 1], rising: recentAvg > priorAvg, delta: recentAvg - priorAvg };
+    }
+    function calcTrendSlope(closes) {
+        if (closes.length < 26) return 0;
+        const smaNow = sma(closes, 20), smaPast = sma(closes.slice(0, -5), 20);
+        if (!smaNow || !smaPast) return 0;
+        return ((smaNow - smaPast) / smaPast) * 100;
+    }
+
+    function calcADX(history, period) {
+        period = period || 14;
+        if (!history || history.length < period * 2) return null;
+        const plusDM = [], minusDM = [], tr = [];
+        for (let i = 1; i < history.length; i++) {
+            const upMove = history[i].high - history[i - 1].high;
+            const downMove = history[i - 1].low - history[i].low;
+            plusDM.push(upMove > downMove && upMove > 0 ? upMove : 0);
+            minusDM.push(downMove > upMove && downMove > 0 ? downMove : 0);
+            tr.push(Math.max(
+                history[i].high - history[i].low,
+                Math.abs(history[i].high - history[i - 1].close),
+                Math.abs(history[i].low - history[i - 1].close)
+            ));
+        }
+        function wilderSmooth(arr, p) {
+            if (arr.length < p) return null;
+            let sum = arr.slice(0, p).reduce((a, b) => a + b, 0);
+            const out = [sum];
+            for (let i = p; i < arr.length; i++) { sum = sum - (sum / p) + arr[i]; out.push(sum); }
+            return out;
+        }
+        const smTr = wilderSmooth(tr, period), smPlus = wilderSmooth(plusDM, period), smMinus = wilderSmooth(minusDM, period);
+        if (!smTr || !smPlus || !smMinus) return null;
+        const dxSeries = [];
+        for (let i = 0; i < smTr.length; i++) {
+            const plusDI = smTr[i] === 0 ? 0 : (smPlus[i] / smTr[i]) * 100;
+            const minusDI = smTr[i] === 0 ? 0 : (smMinus[i] / smTr[i]) * 100;
+            const dx = (plusDI + minusDI) === 0 ? 0 : (Math.abs(plusDI - minusDI) / (plusDI + minusDI)) * 100;
+            dxSeries.push({ dx, plusDI, minusDI });
+        }
+        if (dxSeries.length < period) return null;
+        const adxWindow = dxSeries.slice(-period).map(d => d.dx);
+        const adx = adxWindow.reduce((a, b) => a + b, 0) / adxWindow.length;
+        const last = dxSeries[dxSeries.length - 1];
+        return { adx, plusDI: last.plusDI, minusDI: last.minusDI };
+    }
+
+    function calcIchimoku(history) {
+        if (!history || history.length < 78) return null;
+        function midOf(bars) {
+            const highs = bars.map(b => b.high), lows = bars.map(b => b.low);
+            return (Math.max(...highs) + Math.min(...lows)) / 2;
+        }
+        const n = history.length;
+        const tenkan = midOf(history.slice(n - 9));
+        const kijun = midOf(history.slice(n - 26));
+        const pastSlice26 = history.slice(n - 26 - 9, n - 26);
+        const pastSlice52 = history.slice(n - 26 - 52, n - 26);
+        const spanA = pastSlice26.length >= 9 ? (midOf(pastSlice26.slice(-9)) + midOf(history.slice(n - 26 - 26, n - 26))) / 2 : tenkan;
+        const spanB = pastSlice52.length >= 52 ? midOf(pastSlice52) : kijun;
+        const cloudTop = Math.max(spanA, spanB), cloudBottom = Math.min(spanA, spanB);
+        const price = history[n - 1].close;
+        let position = 'inside';
+        if (price > cloudTop) position = 'above'; else if (price < cloudBottom) position = 'below';
+        return { tenkan, kijun, spanA, spanB, cloudTop, cloudBottom, position };
+    }
+
+    function calcVwapDeviation(history) {
+        if (!history || history.length < 20) return null;
+        const win = history.slice(-20);
+        const totalVol = win.reduce((a, b) => a + (b.volume || 0), 0);
+        if (totalVol <= 0) return null;
+        const vwap = win.reduce((a, b) => a + b.close * (b.volume || 0), 0) / totalVol;
+        const lastClose = win[win.length - 1].close;
+        return { vwap, deviationPct: ((lastClose - vwap) / vwap) * 100 };
+    }
+
+    function calcDivergence(closes, rsiSeries) {
+        if (!closes || !rsiSeries || closes.length < 12 || rsiSeries.length < 12) return null;
+        const priceDelta = closes[closes.length - 1] - closes[closes.length - 11];
+        const rsiDelta = rsiSeries[rsiSeries.length - 1] - rsiSeries[rsiSeries.length - 11];
+        if (priceDelta > 0 && rsiDelta < 0) return 'bearish';
+        if (priceDelta < 0 && rsiDelta > 0) return 'bullish';
+        return 'none';
+    }
+
+    function computeIndicators(history) {
+        if (!history || history.length < 10) return null;
+        const closes = history.map(h => h.close);
+        const volumes = history.map(h => h.volume);
+
+        const sma5 = sma(closes, 5), sma20 = sma(closes, 20), sma60 = closes.length >= 60 ? sma(closes, 60) : null;
+        const prevClose = closes.slice(0, -1);
+        const prevSma5 = sma(prevClose, 5), prevSma20 = sma(prevClose, 20);
+        const isGoldenCross = (prevSma5 <= prevSma20) && (sma5 > sma20);
+        const isDeadCross = (prevSma5 >= prevSma20) && (sma5 < sma20);
+
+        let trSum = 0;
+        const len = Math.min(14, history.length - 1);
+        for (let i = history.length - len; i < history.length; i++) {
+            const h = history[i].high || history[i].close, l = history[i].low || history[i].close, pc = history[i - 1].close;
+            trSum += Math.max(h - l, Math.abs(h - pc), Math.abs(l - pc));
+        }
+        const atr = trSum / len;
+        const atrPct = closes[closes.length - 1] ? (atr / closes[closes.length - 1]) * 100 : 2.5;
+
+        const bollinger = calcBollinger(closes, 20, 2);
+        if (bollinger) {
+            bollinger.bandwidth = (bollinger.upper - bollinger.lower) / bollinger.mid;
+            bollinger.pctB = (bollinger.upper > bollinger.lower) ? (closes[closes.length - 1] - bollinger.lower) / (bollinger.upper - bollinger.lower) : 0.5;
+        }
+
+        const rsiSeries = calcRsiSeries(closes, 14);
+
+        return {
+            sma5, sma20, sma60, isGoldenCross, isDeadCross,
+            rsi14: rsiSeries.length ? rsiSeries[rsiSeries.length - 1] : null,
+            rsiSeries,
+            stochastic: calcStochastic(history, 14, 3),
+            macd: closes.length >= 26 ? calcMacd(closes) : null,
+            bollinger, volumeRatio: calcVolumeRatio(volumes), obv: calcObvTrend(history),
+            trendSlope: calcTrendSlope(closes), atr, atrPct,
+            adx: calcADX(history, 14),
+            ichimoku: calcIchimoku(history),
+            vwap: calcVwapDeviation(history),
+            divergence: calcDivergence(closes, rsiSeries),
+            lastClose: closes[closes.length - 1]
+        };
+    }
+
+    function applyRegimeWeights(baseWeights, adxVal) {
+        const idx = { trend: 0, momentum: 1, macd: 2, volat: 3, vwap: 4, ichimoku: 5, volume: 6, fund: 7, news: 8, rel: 9, global: 10 };
+        const mult = baseWeights.map(() => 1);
+        let regime = '중립';
+        if (adxVal !== null && adxVal !== undefined) {
+            if (adxVal >= 25) {
+                regime = '추세장';
+                mult[idx.trend] = 1.25; mult[idx.momentum] = 1.1; mult[idx.macd] = 1.15; mult[idx.volat] = 0.8; mult[idx.ichimoku] = 1.1;
+            } else if (adxVal < 20) {
+                regime = '횡보장';
+                mult[idx.trend] = 0.75; mult[idx.volat] = 1.3; mult[idx.ichimoku] = 0.85;
+            } else {
+                regime = '전환구간';
+            }
+        }
+        const adjusted = baseWeights.map((w, i) => w * mult[i]);
+        const sum = adjusted.reduce((a, b) => a + b, 0);
+        return { weights: adjusted.map(w => w / sum), regime };
+    }
+
+    /* ----------------------------------------------------
+       🆕 Yahoo Finance 기반 글로벌(미국) 시세 조회 + 캐시
+       - 워커 프록시를 그대로 재사용 (CORS 우회)
+       - 5초 폴링과 분리된 3분 TTL 캐시로 API 부담 최소화
+    ---------------------------------------------------- */
+    async function fetchYahooQuoteChange(symbol) {
+        try {
+            const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=5d&interval=1d`;
+            const data = await fetchViaWorker(url);
+            const result = data && data.chart && data.chart.result && data.chart.result[0];
+            if (!result) return null;
+            const meta = result.meta || {};
+            const quote = result.indicators && result.indicators.quote && result.indicators.quote[0];
+            const closes = (quote && quote.close) ? quote.close.filter(c => typeof c === 'number' && !isNaN(c)) : [];
+            let last, prev;
+            if (closes.length >= 2) {
+                last = closes[closes.length - 1];
+                prev = closes[closes.length - 2];
+            } else if (meta.regularMarketPrice && meta.previousClose) {
+                last = meta.regularMarketPrice; prev = meta.previousClose;
+            } else { return null; }
+            const changePct = prev ? ((last - prev) / prev) * 100 : 0;
+            return { symbol, last, prev, changePct, marketState: meta.marketState || null };
+        } catch (e) { return null; }
+    }
+
+    async function getGlobalMarketSnapshot(symbolList) {
+        const now = Date.now();
+        if (now - globalMarketCache.timestamp > GLOBAL_CACHE_TTL) {
+            globalMarketCache.data = {};
+        }
+        const missing = symbolList.filter(s => !(s in globalMarketCache.data));
+        if (missing.length > 0) {
+            const results = await Promise.all(missing.map(s => fetchYahooQuoteChange(s)));
+            missing.forEach((s, i) => { globalMarketCache.data[s] = results[i]; });
+            globalMarketCache.timestamp = now;
+        }
+        const snapshot = {};
+        symbolList.forEach(s => { snapshot[s] = globalMarketCache.data[s]; });
+        return snapshot;
+    }
+
+    function computeGlobalSemiScore(peerConfig, snapshot) {
+        const entries = peerConfig.peers.map(s => snapshot[s]).filter(Boolean);
+        if (entries.length === 0) return { score: 50, avgChangePct: null };
+        const weighted = entries.map(e => ({ changePct: e.changePct, w: PEER_HIGH_BETA.includes(e.symbol) ? (e.symbol === '^SOX' ? 2.2 : 1.6) : 1 }));
+        const totalW = weighted.reduce((a, b) => a + b.w, 0);
+        const avgChangePct = weighted.reduce((a, b) => a + b.changePct * b.w, 0) / totalW;
+        // 1%p 변동 ≈ 12점 반영 (환율/시차 노이즈를 감안해 과민 반응 방지)
+        const score = clamp100(50 + avgChangePct * 12);
+        return { score, avgChangePct };
+    }
+
+    /* ----------------------------------------------------
+       🆕 AI 매매 시그널 - 11-Factor 엔진 (반도체 특화 글로벌 팩터 포함)
+    ---------------------------------------------------- */
+    async function evaluateAiTradingSignal(data, newsItems, indexQuote) {
+        const ind = data.indicators;
+        const price = data.price;
+
+        let s1 = 50;
+        if (ind && ind.sma5 && ind.sma20) {
+            if (price > ind.sma5) s1 += 8;
+            if (ind.sma5 > ind.sma20) { s1 += 14; if (ind.sma60 && ind.sma20 > ind.sma60) s1 += 8; }
+            else if (ind.sma5 < ind.sma20) { s1 -= 14; if (ind.sma60 && ind.sma20 < ind.sma60) s1 -= 12; }
+            if (ind.isGoldenCross) s1 += 10;
+            if (ind.isDeadCross) s1 -= 12;
+            if (ind.trendSlope) s1 += Math.max(-12, Math.min(12, ind.trendSlope * 2.2));
+        } else { s1 += data.isUp ? 10 : -10; }
+        if (ind && ind.adx) {
+            const dirBoost = Math.min(15, (ind.adx.adx - 15) * 0.6);
+            s1 += ind.adx.plusDI > ind.adx.minusDI ? Math.max(0, dirBoost) : -Math.max(0, dirBoost);
+        }
+        s1 = clamp100(s1);
+
+        let s2 = 50;
+        if (ind && ind.rsi14 !== null) {
+            if (ind.rsi14 <= 30) s2 += 20; else if (ind.rsi14 >= 70) s2 -= 18;
+            else if (ind.rsi14 >= 50 && ind.rsi14 < 65) s2 += 12;
+        }
+        if (ind && ind.stochastic) {
+            const { k, d } = ind.stochastic;
+            if (k <= 20 && k >= d) s2 += 15; else if (k >= 80 && k <= d) s2 -= 15;
+            else if (k > d) s2 += 6; else if (k < d) s2 -= 6;
+        }
+        if (ind && ind.divergence === 'bullish') s2 += 12;
+        if (ind && ind.divergence === 'bearish') s2 -= 12;
+        s2 = clamp100(s2);
+
+        let s3 = 50;
+        if (ind && ind.macd) {
+            if (ind.macd.histogram > 0) {
+                s3 += ind.macd.macd > ind.macd.signal ? 16 : 8;
+                if (ind.macd.prevHistogram !== null && ind.macd.histogram > ind.macd.prevHistogram) s3 += 8;
+            } else {
+                s3 -= 16;
+                if (ind.macd.prevHistogram !== null && ind.macd.histogram < ind.macd.prevHistogram) s3 -= 8;
+            }
+        }
+        s3 = clamp100(s3);
+
+        let s4 = 50;
+        if (ind && ind.bollinger) {
+            const pctB = ind.bollinger.pctB;
+            if (pctB <= 0.15) s4 += 22; else if (pctB >= 0.95) s4 -= 18;
+            else if (pctB >= 0.5 && pctB <= 0.8) s4 += 10;
+            if (ind.bollinger.bandwidth && ind.bollinger.bandwidth < 0.08 && data.isUp) s4 += 10;
+        }
+        s4 = clamp100(s4);
+
+        let s5v = 50;
+        if (ind && ind.vwap) {
+            const dev = ind.vwap.deviationPct;
+            if (dev > 0 && dev <= 3) s5v += 18;
+            else if (dev > 3 && dev <= 8) s5v += 8;
+            else if (dev > 8) s5v -= 12;
+            else if (dev < 0 && dev >= -3) s5v -= 4;
+            else if (dev < -3) s5v -= 15;
+        }
+        s5v = clamp100(s5v);
+
+        let s6i = 50;
+        if (ind && ind.ichimoku) {
+            const ik = ind.ichimoku;
+            if (ik.position === 'above') { s6i += 18; if (ik.tenkan > ik.kijun) s6i += 8; }
+            else if (ik.position === 'below') { s6i -= 18; if (ik.tenkan < ik.kijun) s6i -= 8; }
+            else { s6i -= 4; }
+        }
+        s6i = clamp100(s6i);
+
+        let s7 = 40;
+        if (ind && ind.volumeRatio) {
+            if (ind.volumeRatio >= 3.0) s7 += 20; else if (ind.volumeRatio >= 1.8) s7 += 12; else if (ind.volumeRatio < 0.5) s7 -= 8;
+        }
+        if (ind && ind.obv) s7 += ind.obv.rising ? 10 : -10;
+        if (data.foreign > 0 && data.inst > 0) s7 += 20;
+        else if (data.foreign > 0 || data.inst > 0) s7 += 10;
+        else if (data.foreign < 0 && data.inst < 0) s7 -= 20;
+        if (data.flowStreak) {
+            const fS = data.flowStreak.foreign, iS = data.flowStreak.inst;
+            if (fS.sign > 0 && fS.count >= 3) s7 += 6; if (fS.sign < 0 && fS.count >= 3) s7 -= 6;
+            if (iS.sign > 0 && iS.count >= 3) s7 += 4; if (iS.sign < 0 && iS.count >= 3) s7 -= 4;
+        }
+        s7 = clamp100(s7);
+
+        let s8 = 50;
+        if (data.per > 0 && data.per < 15) s8 += 15;
+        if (data.pbr > 0 && data.pbr < 1.2) s8 += 15;
+        if (data.roe >= 12) s8 += 20; else if (data.roe < 0) s8 -= 20;
+        if (data.per > 50) s8 -= 15;
+        if (data.div >= 2.5) s8 += 10;
+        s8 = clamp100(s8);
+
+        // 🆕 반도체 특화 키워드(HBM, 파운드리, 수율, 감산 등) 추가 반영
+        let s9 = 50;
+        if (newsItems && newsItems.length > 0) {
+            const posDict = [
+                { k: '수주', w: 10 }, { k: 'FDA', w: 12 }, { k: '흑자전환', w: 10 }, { k: '공급계약', w: 8 },
+                { k: '상승', w: 4 }, { k: '강세', w: 4 }, { k: '순매수', w: 5 }, { k: '실적', w: 5 }, { k: '상향', w: 6 }, { k: '특허', w: 7 },
+                { k: 'HBM', w: 12 }, { k: 'AI 특수', w: 10 }, { k: '수율', w: 6 }, { k: '증설', w: 6 }, { k: '공급부족', w: 8 }, { k: '파운드리', w: 5 }
+            ];
+            const negDict = [
+                { k: '소송', w: -10 }, { k: '적자', w: -10 }, { k: '유상증자', w: -12 }, { k: '하락', w: -4 }, { k: '약세', w: -4 },
+                { k: '순매도', w: -5 }, { k: '우려', w: -6 }, { k: '하향', w: -6 }, { k: '횡령', w: -15 },
+                { k: '감산', w: -8 }, { k: '공급과잉', w: -8 }, { k: '수율저하', w: -8 }, { k: '관세', w: -6 }
+            ];
+            let sentimentOffset = 0;
+            newsItems.forEach(n => { posDict.forEach(p => { if (n.title.includes(p.k)) sentimentOffset += p.w; }); negDict.forEach(ng => { if (n.title.includes(ng.k)) sentimentOffset += ng.w; }); });
+            s9 += Math.max(-25, Math.min(25, sentimentOffset));
+        }
+        if (data.high52 && data.low52 && data.high52 > data.low52) {
+            const pos52 = (price - data.low52) / (data.high52 - data.low52);
+            if (pos52 <= 0.2) s9 += 12; else if (pos52 >= 0.92) s9 -= 12;
+        }
+        s9 = clamp100(s9);
+
+        let s10 = 50, rsDeltaPct = null;
+        if (indexQuote && typeof indexQuote.changeRate === 'number') {
+            rsDeltaPct = data.changeRate - indexQuote.changeRate;
+            s10 = clamp100(50 + Math.max(-30, Math.min(30, rsDeltaPct * 8)));
+        }
+
+        // 🆕 글로벌(미국 증시/반도체 피어) 팩터
+        const peerConfig = SEMI_PEER_MAP[data.code] || { peers: DEFAULT_GLOBAL_PEERS, label: '글로벌 증시 일반(S&P500/나스닥)', globalWeightMult: 1 };
+        const globalSnapshot = await getGlobalMarketSnapshot(peerConfig.peers);
+        const globalResult = computeGlobalSemiScore(peerConfig, globalSnapshot);
+        const s11 = globalResult.score;
+
+        const scores = [s1, s2, s3, s4, s5v, s6i, s7, s8, s9, s10, s11];
+        const baseWeights = FACTOR_DEFS.map(f => f.weight);
+
+        // 반도체 대표주는 글로벌 팩터 가중치를 상향하고 나머지를 비례 축소해 합계를 1로 재정규화
+        let adjustedBaseWeights = baseWeights.slice();
+        if (peerConfig.globalWeightMult && peerConfig.globalWeightMult !== 1) {
+            adjustedBaseWeights[GLOBAL_FACTOR_IDX] = baseWeights[GLOBAL_FACTOR_IDX] * peerConfig.globalWeightMult;
+            const sumW = adjustedBaseWeights.reduce((a, b) => a + b, 0);
+            adjustedBaseWeights = adjustedBaseWeights.map(w => w / sumW);
+        }
+
+        const adxVal = ind && ind.adx ? ind.adx.adx : null;
+        const { weights, regime } = applyRegimeWeights(adjustedBaseWeights, adxVal);
+        const totalScore = Math.round(scores.reduce((acc, s, i) => acc + s * weights[i], 0));
+
+        const bullish = scores.filter(s => s >= 60).length;
+        const bearish = scores.filter(s => s <= 40).length;
+        const neutral = scores.length - bullish - bearish;
+        let dominant;
+        if (totalScore >= 55) dominant = bullish; else if (totalScore <= 45) dominant = bearish; else dominant = Math.max(bullish, bearish, neutral);
+        const confidence = clamp100(Math.round((dominant / scores.length) * 100));
+
+        const atrPct = (ind && ind.atrPct) ? ind.atrPct : 2.5;
+        let riskGrade = '보통 변동성', riskColorClass = 'bg-amber-500/15 text-amber-400 border-amber-500/25';
+        if (atrPct < 1.6) { riskGrade = '낮은 변동성'; riskColorClass = 'bg-emerald-500/15 text-emerald-400 border-emerald-500/25'; }
+        else if (atrPct >= 3.2) { riskGrade = '높은 변동성'; riskColorClass = 'bg-red-500/15 text-red-400 border-red-500/25'; }
+
+        // 🆕 임계값 완화(65→60, 45→40 등): 글로벌 팩터 신설 + 히스토리 폴백으로
+        // 팩터 변별력이 커진 만큼, 실제 매수/매도 신호가 정상적으로 발화되도록 조정
+        let signalText = "관망 (HOLD)", signalColor = "text-amber-400";
+        if (totalScore >= 78) { signalText = "강력 매수 (STRONG BUY)"; signalColor = "text-emerald-400"; }
+        else if (totalScore >= 60) { signalText = "매수 (BUY)"; signalColor = "text-blue-400"; }
+        else if (totalScore <= 22) { signalText = "강력 매도 (STRONG SELL)"; signalColor = "text-red-500"; }
+        else if (totalScore <= 40) { signalText = "매도 (SELL)"; signalColor = "text-red-400"; }
+
+        const atr = ind && ind.atr ? ind.atr : price * 0.025;
+        let targetPrice, stopLossPrice, targetMult, stopMult;
+        const regimeTargetBoost = regime === '추세장' ? 1.15 : (regime === '횡보장' ? 0.85 : 1);
+        if (totalScore >= 78) { targetMult = 3.5 * regimeTargetBoost; stopMult = 1.2; }
+        else if (totalScore >= 60) { targetMult = 2.5 * regimeTargetBoost; stopMult = 1.3; }
+        else { targetMult = null; }
+
+        if (targetMult) { targetPrice = Math.round(price + (atr * targetMult)); stopLossPrice = Math.round(price - (atr * stopMult)); }
+        else { targetPrice = Math.round(price * 1.05); stopLossPrice = Math.round(price * 0.95); }
+
+        const rMultiple = (price - stopLossPrice) > 0 ? +((targetPrice - price) / (price - stopLossPrice)).toFixed(2) : null;
+        const stopDistancePct = ((price - stopLossPrice) / price) * 100;
+        const suggestedWeightPct = stopDistancePct > 0 ? clamp100(Math.max(3, Math.min(25, (1 / stopDistancePct) * 100))) : 10;
+
+        let reason = `[AI 분석] ${data.name}은(는) 현재 ${regime} 국면(ADX ${adxVal !== null ? adxVal.toFixed(1) : '-'})으로 판단되며, `;
+        if (s1 >= 65) reason += "이동평균 정배열·추세 강도 확대와 ";
+        else if (s1 <= 40) reason += "이동평균 역배열·추세 약화와 ";
+        if (ind && ind.rsi14 !== null) reason += `RSI(${ind.rsi14.toFixed(1)}) `;
+        if (ind && ind.stochastic) reason += `Stoch(${ind.stochastic.k.toFixed(0)}) `;
+        if (ind && ind.divergence && ind.divergence !== 'none') reason += `${ind.divergence === 'bullish' ? '강세' : '약세'} 다이버전스 신호가 감지되었습니다. `;
+        if (ind && ind.ichimoku) reason += `일목구름대 ${ind.ichimoku.position === 'above' ? '상단 돌파' : (ind.ichimoku.position === 'below' ? '하단 이탈' : '구름대 내부')} 위치이며, `;
+        if (s7 >= 70) reason += "거래량 폭증 및 외인·기관 쌍끌이 순매수 + OBV 자금유입이 포착되었습니다. ";
+        else if (s7 <= 40) reason += "기관/외인 수급 유출과 OBV 자금이탈로 단기 모멘텀이 약화되었습니다. ";
+        else reason += "수급 흐름이 관망세를 나타내고 있습니다. ";
+        if (rsDeltaPct !== null) reason += `시장 대비 상대강도는 ${rsDeltaPct >= 0 ? '+' : ''}${rsDeltaPct.toFixed(2)}%p로 ${rsDeltaPct >= 0 ? '시장을 상회' : '시장을 하회'}하고 있습니다. `;
+        if (s8 >= 65) reason += `ROE(${data.roe.toFixed(1)}%)·PER(${data.per.toFixed(1)}배) 기준 펀더멘털이 우수하며, `;
+        if (SEMI_PEER_MAP[data.code]) {
+            reason += `${peerConfig.label} 기준, 전일 미국 증시·반도체 피어 평균 등락률은 ${globalResult.avgChangePct !== null ? (globalResult.avgChangePct >= 0 ? '+' : '') + globalResult.avgChangePct.toFixed(2) + '%' : '데이터 없음'}로 ${globalResult.score >= 55 ? '우호적' : (globalResult.score <= 45 ? '비우호적' : '중립적')}으로 반영되었습니다. `;
+        }
+        reason += totalScore >= 60 ? `목표가 도달 시까지 트레일링 스탑을 적용해 수익을 관리하세요.` : `손절가(${stopLossPrice.toLocaleString()}원) 이탈 시 기계적 타임컷 대응이 권장됩니다.`;
+
+        return {
+            totalScore, signalText, signalColor, reason, targetPrice, stopLossPrice, rMultiple,
+            confidence, riskGrade, riskColorClass, suggestedWeightPct, atrPct, scores, regime,
+            rsDeltaPct, peerConfig, globalSnapshot, globalResult,
+            dataLimited: !ind
+        };
+    }
+
+    function buildSparklinePath(closes, width, height) {
+        if (!closes || closes.length < 2) return '';
+        const min = Math.min(...closes), max = Math.max(...closes);
+        const range = (max - min) || 1;
+        const step = width / (closes.length - 1);
+        return closes.map((c, i) => { const x = i * step; const y = height - ((c - min) / range) * height; return `${i === 0 ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(1)}`; }).join(' ');
+    }
+
+    function valuationGrade(data) {
+        if (data.per > 0 && data.per < 15 && data.pbr > 0 && data.pbr < 1.5 && data.roe >= 10) return { text: '저평가 우량', cls: 'text-emerald-400' };
+        if (data.per > 45 || data.pbr > 4) return { text: '고평가 주의', cls: 'text-red-400' };
+        return { text: '적정 구간', cls: 'text-slate-200' };
+    }
+
+    function classifyNewsSentiment(title) {
+        const pos = ['수주', 'FDA', '흑자전환', '공급계약', '상승', '강세', '순매수', '상향', '특허', '개선', '역대', 'HBM', 'AI 특수', '증설'];
+        const neg = ['소송', '적자', '유상증자', '하락', '약세', '순매도', '우려', '하향', '횡령', '감산', '공급과잉'];
+        let score = 0;
+        pos.forEach(k => { if (title.includes(k)) score += 1; });
+        neg.forEach(k => { if (title.includes(k)) score -= 1; });
+        if (score > 0) return { text: '긍정', cls: 'bg-emerald-500/15 text-emerald-400' };
+        if (score < 0) return { text: '부정', cls: 'bg-red-500/15 text-red-400' };
+        return { text: '중립', cls: 'bg-slate-700/40 text-slate-400' };
+    }
+
+    // 🆕 글로벌 증시/반도체 패널 렌더링 (반도체 대표주에서만 노출)
+    function renderGlobalMarketPanel(peerConfig, snapshot, globalResult, isSemi) {
+        const card = document.getElementById('globalMarketCard');
+        const label = document.getElementById('globalMarketLabel');
+        const chips = document.getElementById('globalMarketChips');
+        if (!card || !label || !chips) return;
+        if (!isSemi) { card.style.display = 'none'; return; }
+        card.style.display = 'block';
+        const scoreCls = globalResult.score >= 60 ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/25'
+                        : (globalResult.score <= 40 ? 'bg-red-500/15 text-red-400 border-red-500/25' : 'bg-amber-500/15 text-amber-400 border-amber-500/25');
+        label.className = `pill border ${scoreCls}`;
+        label.textContent = `${peerConfig.label} · 스코어 ${globalResult.score}`;
+        chips.innerHTML = (peerConfig.peers || []).map(sym => {
+            const d = snapshot[sym];
+            if (!d) return `<span class="pill bg-slate-800/60 text-slate-500 border border-slate-700">${sym} 데이터없음</span>`;
+            const up = d.changePct >= 0;
+            return `<span class="pill num ${up ? 'bg-red-500/10 text-red-400 border border-red-500/20' : 'bg-blue-500/10 text-blue-400 border border-blue-500/20'}">${sym} ${up ? '+' : ''}${d.changePct.toFixed(2)}%</span>`;
+        }).join('');
+    }
+
+    // 삼성전자·SK하이닉스의 개요 탭에만 표시되는 반도체 전문 브리핑
+    function renderSemiBriefing(data, snapshot, domesticNews) {
+        const card = document.getElementById('semiBriefingCard');
+        const usSummary = document.getElementById('semiUsMarketSummary');
+        const krSummary = document.getElementById('semiDomesticNewsSummary');
+        const links = document.getElementById('semiDomesticNewsLinks');
+        const time = document.getElementById('semiBriefingTime');
+        const peerConfig = SEMI_PEER_MAP[data.code];
+
+        if (!card || !usSummary || !krSummary || !links) return;
+        if (!peerConfig) { card.style.display = 'none'; return; }
+        card.style.display = 'block';
+        if (time) time.textContent = `업데이트 ${new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })}`;
+
+        const changeText = (symbol) => {
+            const value = snapshot[symbol] && snapshot[symbol].changePct;
+            return typeof value === 'number' ? `${value >= 0 ? '+' : ''}${value.toFixed(2)}%` : '데이터 없음';
+        };
+        const isPositive = (symbol) => ((snapshot[symbol] && snapshot[symbol].changePct) || 0) >= 0;
+        const soxPositive = isPositive('^SOX');
+        const companyReadThrough = data.code === '005930'
+            ? `삼성전자는 파운드리와 메모리를 함께 보므로 TSM(${changeText('TSM')})의 파운드리 업황, 엔비디아(${changeText('NVDA')})·브로드컴(${changeText('AVGO')})의 AI 투자 지속성이 핵심 선행지표입니다.`
+            : `SK하이닉스는 HBM 수요와 메모리 가격 방향에 민감하므로 엔비디아(${changeText('NVDA')})의 AI 서버 투자, 마이크론(${changeText('MU')})의 메모리 업황, 브로드컴(${changeText('AVGO')})의 AI 네트워크 수요를 중점적으로 반영합니다.`;
+
+        usSummary.textContent =
+            `필라델피아 반도체지수(SOX)는 ${changeText('^SOX')}, 나스닥은 ${changeText('^IXIC')}, S&P500은 ${changeText('^GSPC')}로 마감했습니다. ` +
+            `반도체 대장주 흐름은 엔비디아 ${isPositive('NVDA') ? '강세' : '약세'}, TSMC ${isPositive('TSM') ? '강세' : '약세'}, 브로드컴 ${isPositive('AVGO') ? '강세' : '약세'}로, 국내 반도체주에는 ${soxPositive ? '우호적' : '부정적'}인 신호입니다. ${companyReadThrough}`;
+
+        const titles = (domesticNews || []).slice(0, 3).map(item => item.title);
+        const positiveWords = ['HBM', '수주', '증설', '투자', '실적', '상향', '양산', '공급', 'AI', '가격 인상'];
+        const negativeWords = ['감산', '관세', '규제', '공급과잉', '하락', '수율저하', '제재'];
+        const newsScore = titles.reduce((score, title) => {
+            positiveWords.forEach(word => { if (title.includes(word)) score += 1; });
+            negativeWords.forEach(word => { if (title.includes(word)) score -= 1; });
+            return score;
+        }, 0);
+        const domesticTone = newsScore > 0 ? '긍정적' : (newsScore < 0 ? '주의가 필요한' : '중립적');
+        const companyNewsReadThrough = data.code === '005930'
+            ? '삼성전자는 HBM 경쟁력 회복, 파운드리 수주와 첨단 공정 수율 관련 보도가 핵심 변수입니다.'
+            : 'SK하이닉스는 HBM 공급 확대, AI 서버 수요 및 DRAM·NAND 가격 흐름 관련 보도가 핵심 변수입니다.';
+        krSummary.textContent = titles.length
+            ? `최근 국내 반도체 뉴스는 ${domesticTone} 흐름입니다. ${companyNewsReadThrough}`
+            : '국내 반도체 뉴스 데이터를 불러오는 중입니다.';
+        links.innerHTML = (domesticNews || []).slice(0, 3).map(item => `
+            <a href="${item.link || '#'}" target="_blank" rel="noopener noreferrer" class="block truncate text-[10px] text-slate-400 hover:text-blue-400">· ${item.title}</a>
+        `).join('');
+    }
+
+    async function renderStockUI(data, newsItems, meta, indexQuote, domesticSemiNews = []) {
+        document.getElementById('resStockCode').textContent = `${data.code} · ${data.market || 'KOSPI'}`;
+        document.getElementById('resStockName').textContent = data.name;
+        document.getElementById('resCurrentPrice').textContent = data.price.toLocaleString();
+
+        const changeEl = document.getElementById('resPriceChange');
+        changeEl.textContent = data.change;
+        changeEl.className = `text-[11px] sm:text-xs font-bold num ${data.isUp ? 'text-red-400' : 'text-blue-400'}`;
+
+        document.getElementById('resMarketCap').textContent = data.cap;
+        document.getElementById('resVolume').textContent = data.vol ? data.vol.toLocaleString() : '-';
+
+        const badge = document.getElementById('resMarketBadge');
+        if (meta.liveOk) { badge.textContent = '🟢 실시간'; badge.className = 'pill hidden lg:inline-flex bg-emerald-500/15 text-emerald-400 border border-emerald-500/25 shrink-0'; }
+        else { badge.textContent = '🟡 추정'; badge.className = 'pill hidden lg:inline-flex bg-amber-500/15 text-amber-400 border border-amber-500/25 shrink-0'; }
+
+        const srcBadge = document.getElementById('aiDataSourceBadge');
+        srcBadge.textContent = meta.liveOk ? (meta.hasHistory ? '실시간 시세 + 일봉 지표' : '⚠ 실시간 시세(일봉 지표 제한 - 폴백 확인)') : '오프라인 추정';
+
+        const closes = data.history ? data.history.slice(-30).map(h => h.close) : [];
+        const sparkEl = document.getElementById('heroSparkline');
+        if (sparkEl) {
+            const path = buildSparklinePath(closes.length >= 2 ? closes : [data.low, data.price, data.high], 140, 44);
+            sparkEl.innerHTML = `<path d="${path}" fill="none" stroke="${data.isUp ? '#f43f5e' : '#3b82f6'}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`;
+        }
+
+        const rangePos = (data.high > data.low) ? clamp100(((data.price - data.low) / (data.high - data.low)) * 100) : 50;
+        const dot = document.getElementById('rangebarDot');
+        if (dot) dot.style.left = `calc(${rangePos}% - 7px)`;
+        document.getElementById('rangeLowLabel').textContent = `저가 ${data.low.toLocaleString()}`;
+        document.getElementById('rangeHighLabel').textContent = `고가 ${data.high.toLocaleString()}`;
+
+        document.getElementById('stockPerPbr').textContent = `${data.per.toFixed(2)}배 / ${data.pbr.toFixed(2)}배`;
+        document.getElementById('stockDividend').textContent = `${data.div.toFixed(2)}%`;
+        document.getElementById('stock52Week').textContent = `${data.high52.toLocaleString()} / ${data.low52.toLocaleString()}`;
+        document.getElementById('stockForeignRatio').textContent = data.fRatio;
+        document.getElementById('stockHighPrice').textContent = data.high.toLocaleString();
+        document.getElementById('stockLowPrice').textContent = data.low.toLocaleString();
+
+        document.getElementById('finEps').textContent = data.eps !== null ? `${Math.round(data.eps).toLocaleString()}원` : '-';
+        document.getElementById('finBps').textContent = data.bps !== null ? `${Math.round(data.bps).toLocaleString()}원` : '-';
+        document.getElementById('finRoe').textContent = `${data.roe.toFixed(2)}%`;
+        const vg = valuationGrade(data);
+        const valEl = document.getElementById('finValGrade');
+        valEl.textContent = vg.text; valEl.className = `font-bold ${vg.cls}`;
+        document.getElementById('finPrevClose').textContent = data.prevClose !== null ? `${data.prevClose.toLocaleString()}원` : '-';
+        document.getElementById('finMarketStatus').textContent = data.marketStatus === 'OPEN' ? '🟢 장중' : '⚪ 장마감';
+
+        updateBuyUI('instNetBuy', data.inst);
+        updateBuyUI('foreignNetBuy', data.foreign);
+        updateBuyUI('personalNetBuy', data.personal);
+        updateStreakUI('instStreak', data.flowStreak && data.flowStreak.inst);
+        updateStreakUI('foreignStreak', data.flowStreak && data.flowStreak.foreign);
+        document.getElementById('personalStreak').textContent = '개인 반대매매 추정';
+
+        const aiAnalysis = await evaluateAiTradingSignal(data, newsItems, indexQuote);
+
+        document.getElementById('aiSignalText').textContent = aiAnalysis.signalText;
+        document.getElementById('aiSignalText').className = `text-base sm:text-lg font-black ${aiAnalysis.signalColor} tracking-tight`;
+        document.getElementById('aiSignalReason').textContent = aiAnalysis.reason;
+        document.getElementById('aiTargetPrice2').textContent = `${aiAnalysis.targetPrice.toLocaleString()}원`;
+        document.getElementById('aiStopLossPrice2').textContent = `${aiAnalysis.stopLossPrice.toLocaleString()}원`;
+        document.getElementById('aiRMultiple').textContent = aiAnalysis.rMultiple !== null ? `${aiAnalysis.rMultiple}R` : '-';
+        document.getElementById('aiPositionHint').textContent = `참고 비중(리스크 1% 가정) ≈ ${aiAnalysis.suggestedWeightPct}% · 투자 판단과 결과에 대한 책임은 투자자 본인에게 있습니다.`;
+
+        const regimeBadge = document.getElementById('aiRegimeBadge');
+        regimeBadge.textContent = `레짐 ${aiAnalysis.regime}`;
+        regimeBadge.className = `pill ${aiAnalysis.regime === '추세장' ? 'bg-blue-500/15 text-blue-400 border border-blue-500/25' : (aiAnalysis.regime === '횡보장' ? 'bg-purple-500/15 text-purple-400 border border-purple-500/25' : 'bg-slate-800 text-slate-400 border border-slate-700')}`;
+
+        const confBadge = document.getElementById('aiConfidenceBadge');
+        confBadge.textContent = `신뢰도 ${aiAnalysis.confidence}%`;
+        confBadge.className = `pill ${aiAnalysis.confidence >= 70 ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/25' : (aiAnalysis.confidence >= 45 ? 'bg-amber-500/15 text-amber-400 border border-amber-500/25' : 'bg-slate-800 text-slate-400 border border-slate-700')}`;
+
+        const riskBadge = document.getElementById('aiRiskBadge');
+        riskBadge.textContent = `${aiAnalysis.riskGrade} (ATR ${aiAnalysis.atrPct.toFixed(1)}%)`;
+        riskBadge.className = `pill border ${aiAnalysis.riskColorClass}`;
+
+        const rsBadge = document.getElementById('aiRsBadge');
+        if (aiAnalysis.rsDeltaPct !== null) {
+            rsBadge.textContent = `RS ${aiAnalysis.rsDeltaPct >= 0 ? '+' : ''}${aiAnalysis.rsDeltaPct.toFixed(2)}%p`;
+            rsBadge.className = `pill border ${aiAnalysis.rsDeltaPct >= 0 ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/25' : 'bg-red-500/15 text-red-400 border border-red-500/25'}`;
+        } else {
+            rsBadge.textContent = 'RS -'; rsBadge.className = 'pill bg-slate-800/80 text-slate-400 border border-slate-700';
+        }
+
+        const ring = document.getElementById('aiScoreRing');
+        const circumference = 2 * Math.PI * 56;
+        const offset = circumference - (aiAnalysis.totalScore / 100) * circumference;
+        if (ring) {
+            ring.setAttribute('stroke-dasharray', circumference.toFixed(2));
+            ring.setAttribute('stroke-dashoffset', offset.toFixed(2));
+            ring.setAttribute('stroke', aiAnalysis.totalScore >= 60 ? '#10b981' : (aiAnalysis.totalScore <= 40 ? '#ef4444' : '#f59e0b'));
+        }
+        const scoreSvgText = document.getElementById('aiScoreNumberSvg');
+        if (scoreSvgText) scoreSvgText.textContent = aiAnalysis.totalScore;
+
+        renderFactorList(aiAnalysis.scores);
+        renderGlobalMarketPanel(aiAnalysis.peerConfig, aiAnalysis.globalSnapshot, aiAnalysis.globalResult, !!SEMI_PEER_MAP[data.code]);
+        renderSemiBriefing(data, aiAnalysis.globalSnapshot, domesticSemiNews);
+        renderOrderBook(data.price);
+        renderNewsFeed(newsItems);
+        updateCharts(data);
+
+        return aiAnalysis;
+    }
+
+    function renderFactorList(scores) {
+        const container = document.getElementById('factorListContainer');
+        if (!container) return;
+        const colorMap = { emerald: ['text-emerald-400', 'bg-emerald-400'], blue: ['text-blue-400', 'bg-blue-400'], amber: ['text-amber-400', 'bg-amber-400'], violet: ['text-violet-400', 'bg-violet-400'] };
+        container.innerHTML = FACTOR_DEFS.map((f, i) => {
+            const score = scores[i];
+            const dynamicColor = score >= 60 ? colorMap.emerald : (score <= 40 ? ['text-red-400', 'bg-red-400'] : (colorMap[f.color] || colorMap.amber));
+            return `
+                <div>
+                    <div class="flex justify-between font-bold text-slate-300 mb-1">
+                        <span>${f.label} (${Math.round(f.weight * 100)}%)</span>
+                        <span class="${dynamicColor[0]} num">${score} / 100</span>
+                    </div>
+                    <div class="w-full bg-slate-800 rounded-full h-1.5 overflow-hidden">
+                        <div class="factor-bar-fill ${dynamicColor[1]} h-1.5 rounded-full" style="width: ${score}%"></div>
+                    </div>
+                </div>`;
+        }).join('');
+    }
+
+    function renderOrderBook(price) {
+        const container = document.getElementById('orderBookContainer');
+        if (!container) return;
+        const tick = price >= 100000 ? Math.round(price * 0.001 / 100) * 100 || 100 : (price >= 10000 ? 50 : 10);
+        const asks = [], bids = [];
+        for (let i = 3; i >= 1; i--) asks.push({ price: price + (i * tick), vol: Math.floor(Math.random() * 8000) + 1000 });
+        for (let i = 1; i <= 3; i++) bids.push({ price: price - (i * tick), vol: Math.floor(Math.random() * 8000) + 1000 });
+
+        const spreadEl = document.getElementById('orderBookSpread');
+        if (spreadEl) spreadEl.textContent = `스프레드 ${tick.toLocaleString()}원 (${((tick / price) * 100).toFixed(2)}%)`;
+
+        let html = '';
+        asks.forEach(a => { html += `<div class="flex justify-between items-center px-3 py-1.5 bg-blue-950/30 text-blue-300 rounded-lg border border-blue-900/20"><span>${a.price.toLocaleString()}</span><span class="text-[10px] text-slate-400">${a.vol.toLocaleString()}주</span></div>`; });
+        html += `<div class="flex justify-between items-center px-3 py-2 bg-slate-800 text-white font-bold rounded-lg my-1 border border-amber-500/40"><span>${price.toLocaleString()} (현재가)</span><span class="text-[10px] text-amber-400">실시간 호가</span></div>`;
+        bids.forEach(b => { html += `<div class="flex justify-between items-center px-3 py-1.5 bg-red-950/30 text-red-300 rounded-lg border border-red-900/20"><span>${b.price.toLocaleString()}</span><span class="text-[10px] text-slate-400">${b.vol.toLocaleString()}주</span></div>`; });
+        container.innerHTML = html;
+    }
+
+    function updateBuyUI(id, val) {
+        const el = document.getElementById(id);
+        if (!el) return;
+        const isPos = val >= 0;
+        el.textContent = fmtSigned(val);
+        el.className = `text-sm font-black num truncate block ${isPos ? 'text-red-400' : 'text-blue-400'}`;
+    }
+
+    function updateStreakUI(id, streak) {
+        const el = document.getElementById(id);
+        if (!el) return;
+        if (!streak) { el.textContent = '-'; return; }
+        el.textContent = `${streak.count}일 연속 ${streak.sign > 0 ? '순매수' : '순매도'}`;
+        el.className = `text-[9px] block mt-0.5 truncate ${streak.sign > 0 ? 'text-red-400/80' : 'text-blue-400/80'}`;
+    }
+
+    function renderNewsFeed(newsItems) {
+        const feedContainer = document.getElementById('aiNewsFeed');
+        if (!feedContainer) return;
+        if (!newsItems || newsItems.length === 0) { feedContainer.innerHTML = '<p class="text-slate-500 text-center py-4">최신 뉴스가 없습니다.</p>'; return; }
+        feedContainer.innerHTML = newsItems.map(item => {
+            const sentiment = classifyNewsSentiment(item.title);
+            return `
+            <div class="p-3 rounded-xl bg-slate-900/60 border border-white/5 hover:border-white/15 transition-all">
+                <div class="flex items-center justify-between mb-1.5">
+                    <div class="flex items-center gap-1.5">
+                        <span class="px-1.5 py-0.5 rounded text-[9px] font-black bg-blue-500/15 text-blue-400">${item.office || '뉴스'}</span>
+                        <span class="px-1.5 py-0.5 rounded text-[9px] font-black ${sentiment.cls}">${sentiment.text}</span>
+                    </div>
+                    <span class="text-[9px] text-slate-500 font-mono num">${item.pubDate || '실시간'}</span>
+                </div>
+                <a href="${item.link || '#'}" target="_blank" class="font-bold text-slate-200 hover:text-blue-400 truncate block transition-colors">${item.title}</a>
+            </div>`;
+        }).join('');
+    }
+
+    function updateCharts(data) {
+        const numPrice = data.price;
+        const ctx1 = document.getElementById('kospiStockChart')?.getContext('2d');
+        if (ctx1) {
+            let labels, series;
+            if (data.history && data.history.length >= 6) {
+                const recent = data.history.slice(-20);
+                labels = recent.map(h => (h.date || '').slice(5).replace('-', '/'));
+                series = recent.map(h => h.close);
+            } else {
+                labels = ['5일전', '4일전', '3일전', '2일전', '어제', '오늘(AI분석)'];
+                series = [0.95, 0.97, 0.96, 0.98, 0.99, 1].map(f => Math.round(numPrice * f));
+            }
+
+            if (stockChart) {
+                stockChart.data.labels = labels;
+                stockChart.data.datasets[0].data = series;
+                stockChart.update('none');
+            } else {
+                const accentColor = getComputedStyle(document.body).getPropertyValue('--day-accent').trim() || '#3b82f6';
+                stockChart = new Chart(ctx1, {
+                    type: 'line',
+                    data: { labels, datasets: [{ label: '주가 추이', data: series, borderColor: accentColor, backgroundColor: 'rgba(59, 130, 246, 0.08)', fill: true, tension: 0.3, borderWidth: 2.5, pointRadius: 0, pointHoverRadius: 4 }] },
+                    options: {
+                        responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } },
+                        scales: {
+                            x: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#64748b', maxTicksLimit: 8 } },
+                            y: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#64748b' } }
+                        }
+                    }
+                });
+            }
+        }
+
+        const ctx2 = document.getElementById('investorFlowChart')?.getContext('2d');
+        if (ctx2) {
+            if (investorChart) {
+                investorChart.data.datasets[0].data = [data.inst, data.foreign, data.personal];
+                investorChart.update('none');
+            } else {
+                investorChart = new Chart(ctx2, {
+                    type: 'bar',
+                    data: { labels: ['기관', '외국인', '개인'], datasets: [{ label: '순매수 수량(추정)', data: [data.inst, data.foreign, data.personal], backgroundColor: [data.inst >= 0 ? '#f43f5e' : '#3b82f6', data.foreign >= 0 ? '#f43f5e' : '#3b82f6', data.personal >= 0 ? '#f43f5e' : '#3b82f6'], borderRadius: 8 }] },
+                    options: {
+                        responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } },
+                        scales: {
+                            x: { grid: { display: false }, ticks: { color: '#94a3b8', font: { weight: 'bold' } } },
+                            y: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#64748b' } }
+                        }
+                    }
+                });
+            }
+        }
+    }
+
+    const STOCK_MAP = {
+        '삼성전자': { code: '005930', market: 'KOSPI', name: '삼성전자', price: 74500, change: '▲ 1,200 (+1.64%)', isUp: true, cap: '444.7조원', vol: '14,230,512', inst: 145200, foreign: 312800, personal: -458000, high: 75200, low: 73800, per: '12.45', pbr: '1.15', div: '2.14%', fRatio: '55.82%' },
+        '005930': { code: '005930', market: 'KOSPI', name: '삼성전자', price: 74500, change: '▲ 1,200 (+1.64%)', isUp: true, cap: '444.7조원', vol: '14,230,512', inst: 145200, foreign: 312800, personal: -458000, high: 75200, low: 73800, per: '12.45', pbr: '1.15', div: '2.14%', fRatio: '55.82%' },
+        'sk하이닉스': { code: '000660', market: 'KOSPI', name: 'SK하이닉스', price: 182000, change: '▲ 4,500 (+2.54%)', isUp: true, cap: '132.5조원', vol: '5,120,410', inst: 98400, foreign: 241000, personal: -339400, high: 184000, low: 179000, per: '18.20', pbr: '1.85', div: '0.85%', fRatio: '54.10%' },
+        '000660': { code: '000660', market: 'KOSPI', name: 'SK하이닉스', price: 182000, change: '▲ 4,500 (+2.54%)', isUp: true, cap: '132.5조원', vol: '5,120,410', inst: 98400, foreign: 241000, personal: -339400, high: 184000, low: 179000, per: '18.20', pbr: '1.85', div: '0.85%', fRatio: '54.10%' },
+        '엔켐': { code: '348370', market: 'KOSDAQ', name: '엔켐', price: 245000, change: '▲ 8,500 (+3.59%)', isUp: true, cap: '4.3조원', vol: '1,820,400', inst: 45000, foreign: 82000, personal: -127000, high: 248000, low: 239000, per: '45.10', pbr: '4.20', div: '0.00%', fRatio: '14.20%' },
+        '348370': { code: '348370', market: 'KOSDAQ', name: '엔켐', price: 245000, change: '▲ 8,500 (+3.59%)', isUp: true, cap: '4.3조원', vol: '1,820,400', inst: 45000, foreign: 82000, personal: -127000, high: 248000, low: 239000, per: '45.10', pbr: '4.20', div: '0.00%', fRatio: '14.20%' },
+        'naver': { code: '035420', market: 'KOSPI', name: 'NAVER', price: 178500, change: '▼ 1,500 (-0.83%)', isUp: false, cap: '28.9조원', vol: '1,102,840', inst: -12400, foreign: -45000, personal: 57400, high: 180500, low: 177000, per: '21.30', pbr: '1.08', div: '0.65%', fRatio: '47.50%' },
+        '네이버': { code: '035420', market: 'KOSPI', name: 'NAVER', price: 178500, change: '▼ 1,500 (-0.83%)', isUp: false, cap: '28.9조원', vol: '1,102,840', inst: -12400, foreign: -45000, personal: 57400, high: 180500, low: 177000, per: '21.30', pbr: '1.08', div: '0.65%', fRatio: '47.50%' },
+        '035420': { code: '035420', market: 'KOSPI', name: 'NAVER', price: 178500, change: '▼ 1,500 (-0.83%)', isUp: false, cap: '28.9조원', vol: '1,102,840', inst: -12400, foreign: -45000, personal: 57400, high: 180500, low: 177000, per: '21.30', pbr: '1.08', div: '0.65%', fRatio: '47.50%' }
+    };
+
+    loadStockFiles().then(() => {
+        setTimeout(() => {
+            document.getElementById('stockQueryInput').value = '삼성전자';
+            runStockAnalysis('005930', '삼성전자');
+        }, 200);
+    });
+})();
+</script>

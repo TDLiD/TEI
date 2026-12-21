@@ -1,0 +1,1965 @@
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.8/dist/web/static/pretendard.css" />
+
+<style>
+/* ══════════════════════════════════════════════════════════
+   STAFF DASHBOARD v3 — one-glance command center
+   Hero (identity · today status · clock) · KPI strip
+   Calendar + Team today + my check-in trend
+   Summary row: Work Report · Vacation · Upcoming Schedule
+   Sticky check-in / check-out dock
+   All colours come from the --t-* tokens injected per weekday.
+══════════════════════════════════════════════════════════ */
+:root {
+  --t-bg:#040810; --t-surface:#080f1e; --t-surface2:#0d1628; --t-surface3:#111e33;
+  --t-border:rgba(255,255,255,0.06); --t-border2:rgba(255,255,255,0.12);
+  --t-text:#f1f5f9; --t-muted:#64748b; --t-dim:#1e293b;
+  --t-accent:#3b82f6; --t-accent2:#06b6d4; --t-accent-glow:rgba(59,130,246,0.18);
+  --t-accent-gradient:linear-gradient(90deg,#3b82f6,#06b6d4);
+  --t-green:#10b981; --t-green-dim:rgba(16,185,129,0.12);
+  --t-red:#f43f5e;   --t-red-dim:rgba(244,63,94,0.12);
+  --t-amber:#f59e0b; --t-amber-dim:rgba(245,158,11,0.12);
+  --t-cyan:#06b6d4;
+  --t-card-shine:rgba(255,255,255,0.05);
+  --t-card-bevel:linear-gradient(90deg,transparent,rgba(99,179,237,0.28),transparent);
+  --t-card-radius:16px;
+  --t-font-display:'Pretendard',sans-serif; --t-font-ui:'Pretendard',sans-serif;
+  --t-font-mono:'SF Mono','Fira Code',ui-monospace,monospace;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+
+::-webkit-scrollbar{width:3px;height:3px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--t-dim);border-radius:10px}
+.no-scrollbar::-webkit-scrollbar{display:none}
+.no-scrollbar{-ms-overflow-style:none;scrollbar-width:none}
+
+/* ── Wrapper + decorative creature (kept, but quieter) ── */
+.sm-dashboard-wrap{position:relative}
+.bg-creature{position:fixed;top:0;left:0;width:clamp(200px,28vw,380px);height:auto;z-index:0;pointer-events:none;opacity:.14;will-change:transform;animation:creatureRoamMon 26s ease-in-out infinite}
+.bg-creature.second{width:clamp(130px,16vw,230px);opacity:.09;animation-direction:reverse;display:none}
+@media(min-width:768px){.bg-creature.second{display:block}}
+@media(max-width:479px){.bg-creature{width:clamp(150px,42vw,240px);opacity:.1}}
+.sm-dashboard-wrap.anim-paused .bg-creature,
+.sm-dashboard-wrap.anim-paused .fortune-bubble,
+.sm-dashboard-wrap.anim-paused .warning-pulse,
+.sm-dashboard-wrap.anim-paused .animate-blink,
+.sm-dashboard-wrap.anim-paused .animate-pulse-slow,
+.sm-dashboard-wrap.anim-paused .live-dot{animation-play-state:paused!important}
+
+@keyframes creatureRoamMon {
+  0%   { transform: translate(-6vw, 65vh) rotate(-4deg) scale(1); }
+  20%  { transform: translate(55vw, 10vh) rotate(3deg) scale(1.05); }
+  40%  { transform: translate(85vw, 55vh) rotate(-2deg) scale(0.96); }
+  50%  { transform: translate(85vw, 55vh) rotate(-2deg) scale(0.96) scaleX(-1); }
+  70%  { transform: translate(40vw, 78vh) rotate(4deg) scale(1.02) scaleX(-1); }
+  90%  { transform: translate(0vw, 30vh) rotate(-3deg) scale(1) scaleX(-1); }
+  100% { transform: translate(-6vw, 65vh) rotate(-4deg) scale(1); }
+}
+@keyframes creatureRoamTue {
+  0%, 100% { transform: translate(4vw, 60vh) rotate(0deg) scale(1); }
+  25%      { transform: translate(60vw, 20vh) rotate(3deg) scale(1.06); }
+  50%      { transform: translate(30vw, 70vh) rotate(-2deg) scale(0.95); }
+  75%      { transform: translate(75vw, 45vh) rotate(2deg) scale(1.03); }
+}
+@keyframes creatureRoamWed {
+  0%    { transform: translate(-8vw, 20vh) rotate(-6deg) scale(1); }
+  49%   { transform: translate(78vw, 60vh) rotate(4deg) scale(1.04); }
+  50%   { transform: translate(78vw, 60vh) rotate(4deg) scale(1.04) scaleX(-1); }
+  99%   { transform: translate(-8vw, 20vh) rotate(-6deg) scale(1) scaleX(-1); }
+  100%  { transform: translate(-8vw, 20vh) rotate(-6deg) scale(1); }
+}
+@keyframes creatureRoamThu {
+  0%   { transform: translate(0vw, 66vh) rotate(-2deg) scale(1); }
+  10%  { transform: translate(12vw, 46vh) rotate(2deg) scale(1.02); }
+  20%  { transform: translate(24vw, 66vh) rotate(-2deg) scale(1); }
+  30%  { transform: translate(38vw, 40vh) rotate(2deg) scale(1.03); }
+  40%  { transform: translate(52vw, 66vh) rotate(-2deg) scale(1); }
+  50%  { transform: translate(66vw, 36vh) rotate(2deg) scale(1.04) scaleX(-1); }
+  60%  { transform: translate(52vw, 66vh) rotate(-2deg) scale(1) scaleX(-1); }
+  70%  { transform: translate(38vw, 40vh) rotate(2deg) scale(1.03) scaleX(-1); }
+  80%  { transform: translate(24vw, 66vh) rotate(-2deg) scale(1) scaleX(-1); }
+  90%  { transform: translate(12vw, 46vh) rotate(2deg) scale(1.02) scaleX(-1); }
+  100% { transform: translate(0vw, 66vh) rotate(-2deg) scale(1); }
+}
+@keyframes creatureRoamFri {
+  0%   { transform: translate(-4vw, 30vh) rotate(-8deg) scale(1); }
+  20%  { transform: translate(48vw, 8vh) rotate(10deg) scale(1.08); }
+  40%  { transform: translate(20vw, 55vh) rotate(-10deg) scale(0.95); }
+  50%  { transform: translate(72vw, 20vh) rotate(8deg) scale(1.06) scaleX(-1); }
+  70%  { transform: translate(50vw, 68vh) rotate(-8deg) scale(1) scaleX(-1); }
+  90%  { transform: translate(10vw, 42vh) rotate(6deg) scale(1.03) scaleX(-1); }
+  100% { transform: translate(-4vw, 30vh) rotate(-8deg) scale(1); }
+}
+@keyframes creatureRoamSat {
+  0%    { transform: translate(-6vw, 50vh) rotate(0deg) scale(1); }
+  49%   { transform: translate(88vw, 25vh) rotate(0deg) scale(1.05); }
+  50%   { transform: translate(88vw, 25vh) rotate(0deg) scale(1.05) scaleX(-1); }
+  99%   { transform: translate(-6vw, 50vh) rotate(0deg) scale(1) scaleX(-1); }
+  100%  { transform: translate(-6vw, 50vh) rotate(0deg) scale(1); }
+}
+@keyframes creatureRoamSun {
+  0%   { transform: translate(10vw, 70vh) rotate(-4deg) scale(1); opacity: 0.32; }
+  50%  { transform: translate(60vw, 12vh) rotate(4deg) scale(1.12); opacity: 0.42; }
+  100% { transform: translate(10vw, 70vh) rotate(-4deg) scale(1); opacity: 0.32; }
+}
+.theme-day-1 .bg-creature { animation-name: creatureRoamMon; animation-duration: 28s; filter: drop-shadow(0 0 20px rgba(56,189,248,0.55)) drop-shadow(0 0 34px rgba(129,140,248,0.3)); }
+.theme-day-2 .bg-creature { animation-name: creatureRoamTue; animation-duration: 32s; filter: drop-shadow(0 0 18px rgba(212,180,131,0.5))  drop-shadow(0 0 30px rgba(138,106,62,0.28)); }
+.theme-day-3 .bg-creature { animation-name: creatureRoamWed; animation-duration: 26s; filter: drop-shadow(0 0 18px rgba(200,168,75,0.5))  drop-shadow(0 0 30px rgba(232,212,138,0.28)); }
+.theme-day-4 .bg-creature { animation-name: creatureRoamThu; animation-duration: 20s; filter: drop-shadow(0 0 18px rgba(111,191,95,0.5))  drop-shadow(0 0 30px rgba(217,154,91,0.28)); }
+.theme-day-5 .bg-creature { animation-name: creatureRoamFri; animation-duration: 16s; filter: drop-shadow(0 0 24px rgba(255,0,204,0.55)) drop-shadow(0 0 38px rgba(0,238,255,0.35)); }
+.theme-day-6 .bg-creature { animation-name: creatureRoamSat; animation-duration: 22s; filter: drop-shadow(0 0 20px rgba(96,165,250,0.55)) drop-shadow(0 0 32px rgba(165,200,255,0.3)); }
+.theme-day-0 .bg-creature { animation-name: creatureRoamSun; animation-duration: 26s; filter: drop-shadow(0 0 22px rgba(249,115,22,0.55)) drop-shadow(0 0 36px rgba(190,24,93,0.3)); }
+/* ══════════════════════════════════════════════════════════
+   LAYOUT  (v3 — one-glance command center)
+   Hero · KPI strip · Calendar + Today panel · Summary row · Dock
+══════════════════════════════════════════════════════════ */
+.sm-root{position:relative;z-index:1;font-family:var(--t-font-ui);color:var(--t-text);
+  display:flex;flex-direction:column;gap:clamp(.6rem,1.4vw,.85rem);
+  max-width:1440px;margin:0 auto;padding-bottom:6px}
+
+.dcard{position:relative;background:linear-gradient(160deg,var(--t-surface2),var(--t-surface));
+  border:1px solid var(--t-border);border-top-color:var(--t-border2);border-radius:var(--t-card-radius);
+  box-shadow:inset 0 1px 0 var(--t-card-shine),0 1px 0 rgba(0,0,0,.4),0 10px 28px -8px rgba(0,0,0,.55),0 22px 44px -22px rgba(0,0,0,.6);
+  transition:transform .25s cubic-bezier(.22,1,.36,1),border-color .25s}
+.dcard.lift{will-change:transform}
+@media(hover:hover){.dcard.lift:hover{transform:translateY(-2px);border-color:var(--t-border2)}}
+.dlabel{font-size:10px;font-weight:800;color:var(--t-muted);text-transform:uppercase;letter-spacing:.12em;font-family:var(--t-font-ui)}
+.card-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}
+.card-title{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:900;letter-spacing:.06em;text-transform:uppercase}
+.card-title i{font-style:normal;width:26px;height:26px;border-radius:8px;display:grid;place-items:center;font-size:13px;
+  background:color-mix(in srgb,var(--t-accent) 14%,var(--t-surface3));border:1px solid color-mix(in srgb,var(--t-accent) 30%,transparent);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 4px 10px rgba(0,0,0,.35)}
+.go-btn{font-size:9px;font-weight:900;letter-spacing:.08em;text-transform:uppercase;color:var(--t-accent);background:var(--t-accent-glow);
+  border:1px solid color-mix(in srgb,var(--t-accent) 35%,transparent);padding:5px 10px;border-radius:999px;cursor:pointer;white-space:nowrap;transition:filter .2s,transform .2s}
+@media(hover:hover){.go-btn:hover{filter:brightness(1.2);transform:translateX(2px)}}
+
+/* ── 1) HERO ── */
+.hero{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) auto;align-items:center;gap:16px;padding:14px 18px;overflow:hidden}
+.hero::before{content:'';position:absolute;inset:0 0 auto 0;height:2px;background:var(--t-accent-gradient);opacity:.9}
+.hero::after{content:'';position:absolute;right:-80px;top:-80px;width:260px;height:260px;border-radius:50%;
+  background:radial-gradient(circle,var(--t-accent-glow),transparent 70%);pointer-events:none}
+.dash-id{display:flex;align-items:center;gap:12px;min-width:0}
+.avatar{width:46px;height:46px;border-radius:14px;flex-shrink:0;display:grid;place-items:center;font-size:18px;font-weight:900;color:#fff;
+  background:var(--t-accent-gradient);box-shadow:0 8px 20px var(--t-accent-glow),inset 0 1px 0 rgba(255,255,255,.35);font-family:var(--t-font-display)}
+.live-dot{width:9px;height:9px;border-radius:50%;background:var(--t-green);box-shadow:0 0 0 0 rgba(16,185,129,.55);animation:livePing 2s infinite;flex-shrink:0}
+@keyframes livePing{0%{box-shadow:0 0 0 0 rgba(16,185,129,.55)}70%{box-shadow:0 0 0 9px rgba(16,185,129,0)}100%{box-shadow:0 0 0 0 rgba(16,185,129,0)}}
+.sm-hero-label{display:flex;align-items:center;gap:6px;font-size:9px;font-weight:800;color:var(--t-muted);text-transform:uppercase;letter-spacing:.14em}
+.sm-hero-name{font-size:clamp(18px,3.6vw,26px);font-weight:900;letter-spacing:-.02em;line-height:1.1;margin-top:3px;font-family:var(--t-font-display);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.status-pill{display:inline-flex;align-items:center;gap:6px;margin-top:6px;font-size:10px;font-weight:900;letter-spacing:.05em;padding:4px 10px;border-radius:999px;
+  border:1px solid var(--t-border2);background:rgba(255,255,255,.03);color:var(--t-muted);white-space:nowrap}
+.status-pill.working{color:var(--t-green);background:var(--t-green-dim);border-color:rgba(16,185,129,.35)}
+.status-pill.late{color:var(--t-red);background:var(--t-red-dim);border-color:rgba(244,63,94,.35)}
+.status-pill.done{color:var(--t-accent);background:var(--t-accent-glow);border-color:color-mix(in srgb,var(--t-accent) 35%,transparent)}
+.status-pill.leave{color:var(--t-amber);background:var(--t-amber-dim);border-color:rgba(245,158,11,.35)}
+.status-pill.none{color:var(--t-amber);background:var(--t-amber-dim);border-color:rgba(245,158,11,.3)}
+#fortuneArea{min-width:0;display:flex;justify-content:center}
+.fortune-bubble{display:block;max-width:100%;padding:8px 14px;background:rgba(255,255,255,.03);border:1px solid var(--t-border);border-radius:999px;
+  font-size:11px;color:var(--t-muted);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;animation:floatBubble 4s ease-in-out infinite}
+@keyframes floatBubble{0%,100%{transform:translateY(0)}50%{transform:translateY(-2px)}}
+.hero-clock{display:flex;flex-direction:column;align-items:flex-end;gap:5px}
+.clock-big{font-family:var(--t-font-mono);font-size:clamp(22px,3.2vw,30px);font-weight:900;letter-spacing:.04em;font-variant-numeric:tabular-nums;line-height:1;
+  background:var(--t-accent-gradient);-webkit-background-clip:text;background-clip:text;color:transparent}
+.sm-live-date{font-size:10px;font-weight:800;letter-spacing:.06em;color:var(--t-accent);background:var(--t-accent-glow);
+  border:1px solid color-mix(in srgb,var(--t-accent) 35%,transparent);padding:4px 10px;border-radius:8px;white-space:nowrap}
+@media(max-width:820px){
+  .hero{grid-template-columns:1fr auto;padding:12px 14px}
+  #fortuneArea{grid-column:1 / -1;order:3;justify-content:flex-start}
+}
+
+/* ── Leave alert (JS toggles .visible) ── */
+#leaveStatusAlert{display:none}
+#leaveStatusAlert.visible{display:block}
+.sm-leave-alert{border-radius:14px;padding:11px 14px;display:flex;align-items:center;gap:10px}
+.sm-leave-alert.pending{background:linear-gradient(135deg,var(--t-amber-dim),rgba(245,158,11,.04));border:1px solid rgba(245,158,11,.35)}
+.sm-leave-alert.rejected{background:linear-gradient(135deg,var(--t-red-dim),rgba(244,63,94,.04));border:1px solid rgba(244,63,94,.35)}
+.sm-leave-alert-icon{font-size:18px;flex-shrink:0}
+.sm-leave-alert-title{font-size:10px;font-weight:900;text-transform:uppercase;letter-spacing:.08em}
+.sm-leave-alert-title.pending{color:var(--t-amber)}
+.sm-leave-alert-title.rejected{color:var(--t-red)}
+.sm-leave-alert-msg{font-size:11px;color:var(--t-text);font-weight:600;margin-top:2px}
+.sm-leave-alert-close{margin-left:auto;color:var(--t-muted);cursor:pointer;font-size:20px;line-height:1;flex-shrink:0;transition:color .2s}
+.sm-leave-alert-close:hover{color:var(--t-text)}
+
+/* ── 2) KPI STRIP ── */
+.kpi-row{display:grid;grid-template-columns:repeat(5,minmax(0,1fr)) minmax(0,1.35fr);gap:clamp(.5rem,1.2vw,.75rem)}
+.kpi{padding:12px 14px;display:flex;flex-direction:column;gap:6px;min-width:0;overflow:hidden}
+.kpi::after{content:'';position:absolute;left:0;top:12px;bottom:12px;width:3px;border-radius:0 3px 3px 0;background:var(--kc,var(--t-accent));box-shadow:0 0 12px var(--kc,var(--t-accent))}
+.kpi .dlabel{display:flex;align-items:center;gap:6px}
+.kpi-val{font-size:clamp(22px,2.8vw,30px);font-weight:900;letter-spacing:-.02em;line-height:1;font-family:var(--t-font-display);font-variant-numeric:tabular-nums;color:var(--kc,var(--t-text))}
+.kpi-foot{font-size:9.5px;font-weight:700;color:var(--t-muted);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kpi.in{--kc:var(--t-green)} .kpi.out{--kc:var(--t-accent)} .kpi.p{--kc:var(--t-green)} .kpi.l{--kc:var(--t-red)} .kpi.v{--kc:var(--t-amber)}
+.kpi.rate{flex-direction:row;align-items:center;gap:14px;--kc:var(--t-accent)}
+.ring{position:relative;width:74px;height:74px;flex-shrink:0}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring circle{fill:none;stroke-width:8}
+.ring .trk{stroke:var(--t-dim)}
+.ring .val{stroke:var(--t-green);stroke-linecap:round;stroke-dasharray:201;stroke-dashoffset:201;transition:stroke-dashoffset 1s ease,stroke .3s}
+.ring b{position:absolute;inset:0;display:grid;place-items:center;font-size:17px;font-weight:900;font-family:var(--t-font-display);font-variant-numeric:tabular-nums}
+.rate-info{display:flex;flex-direction:column;gap:6px;min-width:0;flex:1}
+.sm-bar{width:100%;height:5px;background:var(--t-dim);border-radius:10px;overflow:hidden;box-shadow:inset 0 1px 2px rgba(0,0,0,.4)}
+.sm-bar-fill{height:100%;background:var(--t-accent);border-radius:10px;transition:width 1s ease}
+.sm-bar-fill.warning{background:var(--t-red)}
+.kpi-sub{display:flex;flex-direction:column;gap:2px;font-size:10px;font-weight:700;color:var(--t-muted);font-variant-numeric:tabular-nums}
+.sm-month-tag{font-size:10px;font-weight:900;color:var(--t-accent);letter-spacing:.06em}
+#warningIcon{display:none}#warningIcon.visible{display:inline}
+@media(max-width:1100px){.kpi-row{grid-template-columns:repeat(3,minmax(0,1fr))}.kpi.rate{grid-column:span 3}}
+@media(max-width:480px){.kpi{padding:10px 11px}.kpi-row{gap:.45rem;grid-template-columns:repeat(2,minmax(0,1fr))}.kpi.rate,.kpi.v{grid-column:span 2}}
+
+/* ── 3) MAIN : calendar + today panel ── */
+.dash-main{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:clamp(.6rem,1.4vw,.85rem);align-items:stretch}
+.side-col{display:flex;flex-direction:column;gap:clamp(.6rem,1.4vw,.85rem);min-width:0}
+@media(max-width:1060px){.dash-main{grid-template-columns:1fr}.side-col{display:grid;grid-template-columns:1fr 1fr}}
+@media(max-width:700px){.side-col{grid-template-columns:1fr}}
+
+.sm-cal-card{padding:clamp(12px,2vw,18px)}
+.sm-cal-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:10px;flex-wrap:wrap}
+.sm-cal-title{font-size:clamp(14px,3vw,18px);font-weight:900;letter-spacing:.02em;font-family:var(--t-font-display);padding-left:10px;border-left:3px solid var(--t-accent)}
+.cal-legend{display:flex;gap:10px;flex-wrap:wrap;font-size:9px;font-weight:800;color:var(--t-muted);text-transform:uppercase;letter-spacing:.06em}
+.cal-legend span{display:inline-flex;align-items:center;gap:4px}
+.cal-legend span::before{content:'';width:8px;height:8px;border-radius:2px;background:var(--lc)}
+.sm-cal-nav{display:flex;background:var(--t-surface3);border:1px solid var(--t-border);border-radius:10px;overflow:hidden}
+.sm-nav-btn{padding:7px 14px;font-size:10px;font-weight:900;color:var(--t-muted);background:none;border:none;cursor:pointer;
+  font-family:var(--t-font-mono);letter-spacing:.06em;transition:color .15s,background .15s}
+.sm-nav-btn+.sm-nav-btn{border-left:1px solid var(--t-border)}
+@media(hover:hover){.sm-nav-btn:hover{color:var(--t-text);background:color-mix(in srgb,var(--t-accent) 14%,transparent)}}
+.sm-nav-btn.today-btn{color:var(--t-accent)}
+.sm-cal-table{width:100%;border-collapse:separate;border-spacing:3px;table-layout:fixed}
+.sm-cal-table th{padding:6px 2px;font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.08em;color:var(--t-muted);text-align:center}
+.sm-cal-table th.sun{color:rgba(244,63,94,.85)}
+.sm-cal-table th.sat{color:color-mix(in srgb,var(--t-accent) 85%,white)}
+.sm-cal-table td{height:clamp(56px,6.6vw,74px);vertical-align:top;padding:5px;border:1px solid var(--t-border);border-radius:9px;cursor:pointer;
+  background:color-mix(in srgb,var(--t-surface3) 70%,transparent);transition:background .15s,border-color .15s,transform .15s}
+@media(hover:hover){.sm-cal-table td:hover{background:color-mix(in srgb,var(--t-accent) 12%,var(--t-surface3));border-color:color-mix(in srgb,var(--t-accent) 40%,transparent);transform:translateY(-1px)}}
+.sm-cal-table td.sun-cell{background:linear-gradient(145deg,rgba(244,63,94,.05),var(--t-surface2))}
+.sm-cal-table td.sat-cell{background:linear-gradient(145deg,color-mix(in srgb,var(--t-accent) 7%,transparent),var(--t-surface2))}
+.sm-cal-table td.today-highlight{background:linear-gradient(145deg,color-mix(in srgb,var(--t-accent) 18%,transparent),color-mix(in srgb,var(--t-accent2) 8%,transparent))!important;
+  border-color:color-mix(in srgb,var(--t-accent) 60%,transparent)!important;box-shadow:0 0 0 1px color-mix(in srgb,var(--t-accent) 25%,transparent),0 4px 14px var(--t-accent-glow)}
+.sm-cal-table col.weekend{width:8%}
+.sm-cal-table col.weekday{width:calc((100% - 16%)/5)}
+.sm-cal-date{font-size:11px;font-weight:900;color:var(--t-muted);margin-bottom:2px;padding:1px 2px}
+.sm-cal-date.sun{color:rgba(244,63,94,.75)}
+.sm-cal-date.sat{color:color-mix(in srgb,var(--t-accent) 70%,white)}
+.sm-cal-date.today{color:var(--t-accent);font-size:12px}
+.time-label{display:block;font-size:9px;font-weight:900;padding:1px 3px;margin-top:2px;border-radius:4px;text-align:center;font-family:var(--t-font-mono);letter-spacing:-.03em;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.att-color{background:rgba(16,185,129,.14);color:#10b981;border:1px solid rgba(16,185,129,.22)}
+.late-color{background:rgba(244,63,94,.14);color:#f43f5e;border:1px solid rgba(244,63,94,.22)}
+.other-color{background:rgba(245,158,11,.14);color:#f59e0b;border:1px solid rgba(245,158,11,.22)}
+.out-time{background:rgba(100,116,139,.1);color:#94a3b8;border:1px solid rgba(100,116,139,.18)}
+@media(max-width:480px){.sm-cal-table{border-spacing:2px}.sm-cal-table td{height:48px;padding:2px}.sm-cal-table th{font-size:8px}.time-label{font-size:6.5px;padding:0 1px}.sm-cal-date{font-size:9px}}
+
+/* Today's team */
+.roster{padding:14px 14px 12px;display:flex;flex-direction:column;min-height:0;flex:1}
+.sm-all-staff-count{font-size:12px;font-weight:900;color:var(--t-accent);background:var(--t-accent-glow);padding:2px 10px;border-radius:999px;font-family:var(--t-font-display)}
+.team-pulse{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:10px}
+.pulse{background:var(--t-surface3);border:1px solid var(--t-border);border-radius:10px;padding:7px 8px;text-align:center}
+.pulse b{display:block;font-size:17px;font-weight:900;font-family:var(--t-font-display);font-variant-numeric:tabular-nums;line-height:1.1}
+.pulse span{font-size:8.5px;font-weight:800;color:var(--t-muted);text-transform:uppercase;letter-spacing:.08em}
+.leave-chips{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px}
+.leave-chip{font-size:9px;font-weight:800;padding:3px 8px;border-radius:999px;color:var(--t-amber);background:var(--t-amber-dim);border:1px solid rgba(245,158,11,.25);text-transform:uppercase;letter-spacing:.03em}
+#allStaffList{display:flex;flex-direction:column;gap:5px;max-height:248px;overflow-y:auto}
+.staff-row{display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--t-surface3);border:1px solid var(--t-border);border-radius:9px;padding:7px 10px;transition:border-color .18s,background .18s}
+@media(hover:hover){.staff-row:hover{border-color:var(--t-accent);background:color-mix(in srgb,var(--t-accent) 8%,var(--t-surface3))}}
+.staff-name{font-size:11px;font-weight:800;color:var(--t-text);text-transform:uppercase;letter-spacing:.03em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.staff-time{font-size:10px;font-weight:800;font-family:var(--t-font-mono);padding:2px 7px;border-radius:5px}
+.staff-time.present{color:var(--t-green);background:var(--t-green-dim);border:1px solid rgba(16,185,129,.22)}
+.staff-time.late{color:var(--t-red);background:var(--t-red-dim);border:1px solid rgba(244,63,94,.22)}
+
+/* Punctuality chart (pure CSS bars, last 10 workdays) */
+.punct{padding:14px}
+.pc-wrap{position:relative;height:118px;padding-bottom:0;display:grid;grid-template-columns:repeat(10,1fr);gap:5px;align-items:end;padding-top:14px}
+.pc-std{position:absolute;left:0;right:0;border-top:1px dashed color-mix(in srgb,var(--t-accent) 70%,transparent);pointer-events:none}
+.pc-std span{position:absolute;right:0;top:-14px;font-size:8.5px;font-weight:900;color:var(--t-accent);font-family:var(--t-font-mono)}
+.pc-col{display:flex;flex-direction:column;align-items:center;height:100%;gap:3px;min-width:0}
+.pc-track{flex:1;width:100%;min-height:0;display:flex;align-items:flex-end;justify-content:center}
+.pc-bar{width:100%;max-width:22px;border-radius:5px 5px 2px 2px;min-height:4px;background:var(--t-green);box-shadow:inset 0 1px 0 rgba(255,255,255,.25);transition:height .8s cubic-bezier(.22,1,.36,1)}
+.pc-bar.late{background:var(--t-red)} .pc-bar.leave{background:var(--t-amber);opacity:.75} .pc-bar.miss{background:var(--t-dim)}
+.pc-lbl{font-size:8.5px;font-weight:800;color:var(--t-muted);font-family:var(--t-font-mono)}
+.pc-foot{display:flex;justify-content:space-between;margin-top:8px;font-size:9.5px;font-weight:700;color:var(--t-muted)}
+
+/* ── 4) SUMMARY ROW : report · vacation · schedule ── */
+.sum-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(.6rem,1.4vw,.85rem)}
+@media(max-width:1060px){.sum-grid{grid-template-columns:1fr 1fr}.sum-grid>:last-child{grid-column:span 2}}
+@media(max-width:700px){.sum-grid{grid-template-columns:1fr}.sum-grid>:last-child{grid-column:auto}}
+.sum-card{padding:14px;display:flex;flex-direction:column;min-height:206px}
+.week-dots{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:10px}
+.wd{border-radius:10px;padding:7px 4px;text-align:center;border:1px solid var(--t-border);background:var(--t-surface3)}
+.wd b{display:block;font-size:14px;line-height:1.2}
+.wd span{font-size:8.5px;font-weight:800;color:var(--t-muted);text-transform:uppercase;letter-spacing:.05em}
+.wd.ok{border-color:rgba(16,185,129,.35);background:var(--t-green-dim)} .wd.ok b{color:var(--t-green)}
+.wd.miss{border-color:rgba(244,63,94,.35);background:var(--t-red-dim)} .wd.miss b{color:var(--t-red)}
+.wd.lv{border-color:rgba(245,158,11,.3);background:var(--t-amber-dim)} .wd.lv b{color:var(--t-amber)}
+.wd.today{box-shadow:0 0 0 1px var(--t-accent)}
+.rep-today{display:flex;flex-direction:column;gap:5px;padding:10px;border-radius:10px;background:var(--t-surface3);border:1px solid var(--t-border);flex:1}
+.rep-row{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:10px;font-weight:800}
+.badge{font-size:9px;font-weight:900;padding:2px 8px;border-radius:999px;text-transform:uppercase;letter-spacing:.05em;white-space:nowrap}
+.badge.g{color:var(--t-green);background:var(--t-green-dim)} .badge.r{color:var(--t-red);background:var(--t-red-dim)}
+.badge.a{color:var(--t-amber);background:var(--t-amber-dim)} .badge.b{color:var(--t-accent);background:var(--t-accent-glow)}
+.rep-text{font-size:11px;line-height:1.5;color:var(--t-text);opacity:.85;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-line}
+.vac-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:10px}
+.vs{background:var(--t-surface3);border:1px solid var(--t-border);border-radius:10px;padding:8px;text-align:center}
+.vs b{display:block;font-size:20px;font-weight:900;font-family:var(--t-font-display);font-variant-numeric:tabular-nums;line-height:1.1}
+.vs span{font-size:8.5px;font-weight:800;color:var(--t-muted);text-transform:uppercase;letter-spacing:.06em}
+.type-bar{display:flex;height:8px;border-radius:99px;overflow:hidden;background:var(--t-dim);margin-bottom:6px}
+.type-bar i{display:block;height:100%}
+.type-legend{display:flex;flex-wrap:wrap;gap:8px;font-size:9px;font-weight:800;color:var(--t-muted);margin-bottom:8px}
+.type-legend span{display:inline-flex;align-items:center;gap:4px}
+.type-legend span::before{content:'';width:7px;height:7px;border-radius:2px;background:var(--lc)}
+.next-leave{margin-top:auto;font-size:10.5px;font-weight:700;padding:8px 10px;border-radius:10px;background:var(--t-surface3);border:1px solid var(--t-border);color:var(--t-muted)}
+.next-leave b{color:var(--t-text)}
+.ev-list{display:flex;flex-direction:column;gap:6px}
+.ev{display:flex;align-items:center;gap:10px;padding:7px 9px;border-radius:10px;background:var(--t-surface3);border:1px solid var(--t-border);border-left:3px solid var(--ec,var(--t-accent))}
+.ev-date{flex-shrink:0;width:38px;text-align:center;line-height:1.05}
+.ev-date b{display:block;font-size:15px;font-weight:900;font-family:var(--t-font-display)}
+.ev-date span{font-size:8px;font-weight:900;color:var(--t-muted);text-transform:uppercase;letter-spacing:.08em}
+.ev-main{min-width:0;flex:1}
+.ev-title{font-size:11px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ev-meta{font-size:9px;font-weight:700;color:var(--t-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.empty{font-size:10px;color:var(--t-muted);text-align:center;padding:16px 8px;font-style:italic}
+.skel{height:10px;border-radius:6px;background:linear-gradient(90deg,var(--t-dim),var(--t-surface3),var(--t-dim));background-size:200% 100%;animation:skel 1.4s linear infinite}
+@keyframes skel{to{background-position:-200% 0}}
+
+/* ── 5) BOTTOM DOCK : check-in / check-out (sticky) ── */
+.att-dock{position:sticky;bottom:10px;z-index:20;padding:14px;
+  background:linear-gradient(160deg,color-mix(in srgb,var(--t-surface2) 92%,transparent),color-mix(in srgb,var(--t-surface) 96%,transparent));
+  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  border:1px solid var(--t-border2);box-shadow:0 -6px 40px rgba(0,0,0,.5),0 10px 30px rgba(0,0,0,.4),0 0 0 1px var(--t-accent-glow)}
+.att-dock::before{content:'';position:absolute;top:0;left:8%;right:8%;height:2px;background:var(--t-accent-gradient);border-radius:2px;opacity:.9}
+.dock-grid{display:grid;grid-template-columns:minmax(200px,1.1fr) minmax(170px,.8fr) minmax(0,2.2fr) auto;gap:12px;align-items:stretch}
+.dock-field{display:flex;flex-direction:column;gap:5px;min-width:0}
+.dock-field .dlabel{display:flex;justify-content:space-between;gap:6px}
+.dock-field .dlabel b{color:var(--t-accent);font-weight:900;letter-spacing:.04em}
+.sm-time-input{width:100%;height:60px;background:#03070f;color:var(--t-text);font-size:clamp(24px,3.4vw,32px);font-weight:900;text-align:center;
+  letter-spacing:.06em;padding:0 8px;border-radius:12px;border:1px solid var(--t-border2);outline:none;font-family:var(--t-font-mono);font-variant-numeric:tabular-nums;
+  transition:border-color .2s,box-shadow .2s;box-shadow:inset 0 2px 8px rgba(0,0,0,.5)}
+.sm-time-input:focus{border-color:var(--t-accent);box-shadow:inset 0 2px 8px rgba(0,0,0,.5),0 0 0 3px var(--t-accent-glow)}
+.sm-select{width:100%;height:60px;background:#03070f;color:var(--t-text);font-weight:800;padding:0 12px;border-radius:12px;border:1px solid var(--t-border2);outline:none;cursor:pointer;
+  font-size:12px;font-family:var(--t-font-mono);transition:border-color .2s,box-shadow .2s;box-shadow:inset 0 2px 6px rgba(0,0,0,.4)}
+.sm-select:focus{border-color:var(--t-accent);box-shadow:inset 0 2px 6px rgba(0,0,0,.4),0 0 0 3px var(--t-accent-glow)}
+.sm-select option{background-color:#0d1628;color:#f1f5f9}
+#buttonArea{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#specialButtonArea{display:none}
+.sm-btn{min-height:60px;padding:8px 10px;border-radius:14px;border:none;cursor:pointer;font-size:clamp(13px,1.6vw,16px);font-weight:900;text-transform:uppercase;letter-spacing:.07em;
+  font-family:var(--t-font-ui);color:#fff;position:relative;display:flex;align-items:center;justify-content:center;gap:8px;text-align:center;line-height:1.15;
+  transition:transform .18s cubic-bezier(.23,1,.32,1),box-shadow .2s,filter .2s,opacity .2s}
+.sm-btn:active{transform:scale(.96)!important}
+.sm-btn:disabled{opacity:.4;cursor:not-allowed}
+.sm-btn.in{background:linear-gradient(135deg,#10b981,#059669);box-shadow:0 6px 20px rgba(16,185,129,.35),inset 0 1px 0 rgba(255,255,255,.25),inset 0 -3px 0 rgba(0,0,0,.18)}
+.sm-btn.in::before{content:'⏵';font-size:1.1em}
+.sm-btn.out{background:linear-gradient(135deg,#f43f5e,#e11d48);box-shadow:0 6px 20px rgba(244,63,94,.32),inset 0 1px 0 rgba(255,255,255,.25),inset 0 -3px 0 rgba(0,0,0,.18)}
+.sm-btn.out::before{content:'⏹';font-size:1.05em}
+@media(hover:hover){.sm-btn.in:hover:not(:disabled),.sm-btn.out:hover:not(:disabled){transform:translateY(-2px);filter:brightness(1.12)}}
+.sm-btn.special{width:100%;height:100%;background:linear-gradient(135deg,var(--t-accent),color-mix(in srgb,var(--t-accent) 70%,#000));box-shadow:0 6px 20px var(--t-accent-glow),inset 0 1px 0 rgba(255,255,255,.25)}
+.sm-all-nav-btn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:84px;background:var(--t-surface3);border:1px solid var(--t-border2);
+  border-radius:14px;padding:6px 12px;cursor:pointer;color:var(--t-text);transition:border-color .2s,background .2s,transform .2s}
+@media(hover:hover){.sm-all-nav-btn:hover{border-color:var(--t-accent);background:color-mix(in srgb,var(--t-accent) 12%,var(--t-surface3));transform:translateY(-2px)}}
+.sm-all-nav-btn img{width:20px;height:20px;object-fit:contain}
+.sm-all-nav-btn span{font-size:10px;font-weight:900;text-transform:uppercase;letter-spacing:.06em;white-space:nowrap}
+.dock-time{grid-area:time}.dock-status{grid-area:status}.dock-act{grid-area:act}.dock-nav{grid-area:nav}
+.dock-grid{grid-template-areas:"time status act nav"}
+@media(max-width:1000px){
+  .dock-grid{grid-template-columns:1fr 1fr auto;grid-template-areas:"time status nav" "act act act"}
+  .dock-nav{justify-content:flex-end}
+  .dock-nav .sm-all-nav-btn{flex-direction:row;height:60px;min-width:0;padding:6px 14px;gap:8px}
+  .dock-nav .sm-all-nav-btn img{width:18px;height:18px}
+  .dock-field.dock-nav::before{content:'';display:block;min-height:15px}
+}
+@media(max-width:700px){
+  .att-dock{padding:10px;bottom:6px;border-radius:14px}
+  .dock-grid{gap:8px;grid-template-columns:1fr 1fr;grid-template-areas:"time status" "act act" "nav nav"}
+  .dock-field.dock-act>.dlabel,.dock-field.dock-nav::before{display:none}
+  .sm-time-input{height:48px;font-size:24px}
+  .sm-select{height:48px}
+  .sm-btn{min-height:58px;font-size:15px}
+  .dock-nav .sm-all-nav-btn{height:34px;width:100%}
+}
+
+/* ══════════════════════════════════════════════════════════
+   MODALS (JS-generated)
+══════════════════════════════════════════════════════════ */
+.missing-modal-overlay,.edit-modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.88);backdrop-filter:blur(12px);display:flex;align-items:center;justify-content:center;z-index:9999}
+.edit-modal-overlay{z-index:10000}
+.missing-modal,.edit-modal{background:linear-gradient(145deg,var(--t-surface2),var(--t-surface));border:1px solid var(--t-border);border-top-color:var(--t-border2);
+  border-radius:24px;width:90%;max-width:420px;padding:2rem;box-shadow:0 40px 80px rgba(0,0,0,.7),inset 0 1px 0 var(--t-card-shine);animation:modalIn .35s cubic-bezier(.23,1,.32,1) both}
+@keyframes modalIn{from{opacity:0;transform:scale(.93) translateY(18px)}to{opacity:1;transform:none}}
+.edit-modal input[readonly]{background:#1e293b;color:#64748b;cursor:not-allowed}
+.edit-modal input[type="time"]{color-scheme:dark}
+.modal-footer{display:flex;justify-content:space-between;align-items:center;margin-top:1.5rem;padding-top:1rem;border-top:1px solid var(--t-border)}
+.dont-show-btn{color:var(--t-muted);font-size:11px;font-weight:800;text-transform:uppercase;cursor:pointer;transition:color .2s}
+.dont-show-btn:hover{color:#94a3b8}
+.close-modal-btn{background:linear-gradient(135deg,#334155,#253047);color:#fff;padding:8px 18px;border-radius:10px;font-size:11px;font-weight:900;border:none;cursor:pointer;transition:all .2s}
+.close-modal-btn:hover{background:linear-gradient(135deg,#475569,#334155);transform:translateY(-1px)}
+
+/* ── Animations ── */
+@keyframes pulse-red{0%{box-shadow:0 0 0 0 rgba(244,63,94,0)}50%{box-shadow:0 0 14px rgba(244,63,94,.35)}100%{box-shadow:0 0 0 0 rgba(244,63,94,0)}}
+.warning-pulse{animation:pulse-red 2s infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
+.animate-blink{animation:blink 1s infinite}
+@keyframes pulse-border{0%,100%{opacity:1}50%{opacity:.55}}
+.animate-pulse-slow{animation:pulse-border 2s infinite}
+@keyframes fadeSlideIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.sm-root>*{animation:fadeSlideIn .42s cubic-bezier(.22,1,.36,1) both}
+.sm-root>*:nth-child(2){animation-delay:.05s}.sm-root>*:nth-child(3){animation-delay:.1s}.sm-root>*:nth-child(4){animation-delay:.15s}.sm-root>*:nth-child(5){animation-delay:.2s}
+@media(prefers-reduced-motion:reduce){
+  .sm-btn,.sm-cal-table td,.staff-row,.sm-root>*{transition:none!important;animation:none!important}
+  .fortune-bubble,.animate-blink,.animate-pulse-slow,.warning-pulse,.bg-creature,.live-dot{animation:none}}
+/* ══════════════════════════════════════════════════════════
+   DEVICE MODE (data-device set by script below; same rule as host
+   is-desktop = hover + fine pointer + ≥1025px).
+══════════════════════════════════════════════════════════ */
+.sm-dashboard-wrap[data-device="mobile"] .dash-main{grid-template-columns:1fr}
+.sm-dashboard-wrap[data-device="mobile"] .side-col{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
+.sm-dashboard-wrap[data-device="mobile"] .kpi-row{grid-template-columns:repeat(3,minmax(0,1fr))}
+.sm-dashboard-wrap[data-device="mobile"] .kpi.rate{grid-column:span 3}
+.sm-dashboard-wrap[data-device="mobile"] .sum-grid{grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
+.sm-dashboard-wrap[data-device="mobile"] .sum-grid>:last-child{grid-column:auto}
+.sm-dashboard-wrap[data-device="mobile"] .sm-cal-table td{height:clamp(52px,9vw,72px)}
+.sm-dashboard-wrap[data-device="mobile"] .dock-grid{grid-template-columns:1fr 1fr auto;grid-template-areas:"time status nav" "act act act"}
+.sm-dashboard-wrap[data-device="mobile"] .dock-nav .sm-all-nav-btn{flex-direction:row;height:60px;min-width:0;padding:6px 14px;gap:8px}
+.sm-dashboard-wrap[data-device="mobile"] .sm-btn{min-height:62px}
+@media(max-width:700px){
+  .sm-dashboard-wrap[data-device="mobile"] .dock-grid{grid-template-columns:1fr 1fr;grid-template-areas:"time status" "act act" "nav nav"}
+  .sm-dashboard-wrap[data-device="mobile"] .dock-nav .sm-all-nav-btn{height:34px;width:100%}
+  .sm-dashboard-wrap[data-device="mobile"] .sm-btn{min-height:58px}
+}
+@media(max-width:480px){
+  .sm-dashboard-wrap[data-device="mobile"] .kpi-row{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .sm-dashboard-wrap[data-device="mobile"] .kpi.rate{grid-column:span 2}
+  .sm-dashboard-wrap[data-device="mobile"] .kpi.v{grid-column:span 2}
+}
+
+/* ══════════════════════════════════════════════════════════
+   3D CHECK-IN PROMPT MODAL STYLES
+══════════════════════════════════════════════════════════ */
+.checkin-modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(4, 8, 16, 0.75);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 10001;
+  perspective: 1000px;
+}
+
+.checkin-modal-card {
+  position: relative;
+  width: 90%;
+  max-width: 420px;
+  background: linear-gradient(135deg, var(--t-surface2), var(--t-surface));
+  border: 1px solid var(--t-border2);
+  border-radius: 24px;
+  padding: 2rem 1.8rem;
+  text-align: center;
+  box-shadow: 
+    0 25px 50px -12px rgba(0, 0, 0, 0.8),
+    0 0 30px rgba(59, 130, 246, 0.25),
+    inset 0 1px 1px rgba(255, 255, 255, 0.2);
+  transform-style: preserve-3d;
+  animation: modal3DIn 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+}
+
+.checkin-modal-card::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 10%; right: 10%;
+  height: 2px;
+  background: var(--t-accent-gradient);
+  border-radius: 2px;
+}
+
+.checkin-icon-box {
+  width: 72px;
+  height: 72px;
+  margin: 0 auto 1.25rem;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--t-accent) 25%, transparent), var(--t-surface3));
+  border: 1px solid color-mix(in srgb, var(--t-accent) 50%, transparent);
+  border-radius: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 32px;
+  box-shadow: 0 12px 24px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  transform: translateZ(20px);
+}
+
+.checkin-modal-title {
+  font-size: 1.15rem;
+  font-weight: 900;
+  color: #ffffff;
+  margin-bottom: 0.5rem;
+  letter-spacing: -0.01em;
+  transform: translateZ(15px);
+}
+
+.checkin-modal-msg {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--t-muted);
+  line-height: 1.5;
+  margin-bottom: 1.75rem;
+  word-break: keep-all;
+  transform: translateZ(10px);
+}
+
+.checkin-modal-msg b {
+  color: var(--t-accent2);
+  font-weight: 800;
+}
+
+.checkin-modal-btns {
+  display: grid;
+  grid-template-columns: 1fr 1.2fr;
+  gap: 10px;
+  transform: translateZ(25px);
+}
+
+.checkin-btn-cancel {
+  background: var(--t-surface3);
+  color: var(--t-muted);
+  border: 1px solid var(--t-border2);
+  padding: 12px;
+  border-radius: 12px;
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.checkin-btn-cancel:hover {
+  background: color-mix(in srgb, var(--t-surface3) 80%, white);
+  color: var(--t-text);
+}
+
+.checkin-btn-confirm {
+  background: linear-gradient(135deg, #10b981, #059669);
+  color: #ffffff;
+  border: none;
+  padding: 12px;
+  border-radius: 12px;
+  font-size: 11px;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  cursor: pointer;
+  box-shadow: 0 6px 20px rgba(16, 185, 129, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  transition: all 0.2s;
+}
+
+.checkin-btn-confirm:hover {
+  transform: translateY(-2px);
+  filter: brightness(1.1);
+}
+
+@keyframes modal3DIn {
+  from {
+    opacity: 0;
+    transform: rotateX(-20deg) scale(0.85) translateY(30px);
+  }
+  to {
+    opacity: 1;
+    transform: rotateX(0deg) scale(1) translateY(0);
+  }
+}
+
+</style>
+
+<!-- ══════════════════════════════════════════════════════════
+     7-DAY THEME INJECTION SCRIPT
+     Runs immediately to avoid FOUC
+     NOTE: Tue previously duplicated Sun's tokens 1:1 and Thu
+     duplicated Sat's tokens 1:1 (copy-paste leftover), so only
+     5 of the 7 days actually looked different. Tue now has its
+     own Wabi-Sabi (ink-gold) set and Thu its own Terra Verde
+     (green) set, matching the names already in the comments.
+══════════════════════════════════════════════════════════ -->
+<script>
+(function () {
+  /* Token sets for each day (0=Sun … 6=Sat) */
+  const THEMES = {
+    0: { /* SUN — Sunset Ember */
+      '--t-bg':        '#160403',
+      '--t-surface':   '#220605',
+      '--t-surface2':  '#2e0907',
+      '--t-surface3':  '#3a0d09',
+      '--t-border':    'rgba(249,115,22,0.1)',
+      '--t-border2':   'rgba(249,115,22,0.22)',
+      '--t-text':      '#fdf0e8',
+      '--t-muted':     '#7c4a30',
+      '--t-dim':       '#3a1a0e',
+      '--t-accent':    '#f97316',
+      '--t-accent2':   '#fbbf24',
+      '--t-accent-glow':     'rgba(249,115,22,0.2)',
+      '--t-accent-gradient': 'linear-gradient(90deg,#be185d,#f97316,#fbbf24)',
+      '--t-card-shine':  'rgba(249,115,22,0.07)',
+      '--t-card-bevel':  'linear-gradient(90deg,transparent,rgba(249,115,22,0.28),transparent)',
+      '--t-card-face':   'linear-gradient(155deg,rgba(249,115,22,0.05) 0%,transparent 55%)',
+      '--t-card-radius': '10px',
+      '--t-card-shadow-near': 'rgba(0,0,0,0.35)',
+      '--t-card-shadow-far':  'rgba(0,0,0,0.55)',
+      '--t-font-display': "'DM Serif Display', serif",
+      '--t-font-ui':      "'Pretendard', sans-serif",
+    },
+    1: { /* MON — Deep Space */
+      '--t-bg':        '#040810',
+      '--t-surface':   '#080f1e',
+      '--t-surface2':  '#0d1628',
+      '--t-surface3':  '#111e33',
+      '--t-border':    'rgba(56,189,248,0.09)',
+      '--t-border2':   'rgba(56,189,248,0.18)',
+      '--t-text':      '#e2e8f0',
+      '--t-muted':     '#475569',
+      '--t-dim':       '#1e293b',
+      '--t-accent':    '#38bdf8',
+      '--t-accent2':   '#818cf8',
+      '--t-accent-glow':     'rgba(56,189,248,0.18)',
+      '--t-accent-gradient': 'linear-gradient(90deg,#38bdf8,#818cf8,#c084fc)',
+      '--t-card-shine':  'rgba(56,189,248,0.07)',
+      '--t-card-bevel':  'linear-gradient(90deg,transparent,rgba(56,189,248,0.28),transparent)',
+      '--t-card-face':   'linear-gradient(155deg,rgba(56,189,248,0.04) 0%,transparent 55%)',
+      '--t-card-radius': '18px',
+      '--t-card-shadow-near': 'rgba(0,0,0,0.3)',
+      '--t-card-shadow-far':  'rgba(0,0,0,0.5)',
+      '--t-font-display': "'Orbitron', sans-serif",
+      '--t-font-ui':      "'Pretendard', sans-serif",
+    },
+    2: { /* TUE — Wabi-Sabi (fixed: previously an exact copy of Sun) */
+      '--t-bg':        '#0c0906',
+      '--t-surface':   '#18120d',
+      '--t-surface2':  '#1e1710',
+      '--t-surface3':  '#251c13',
+      '--t-border':    'rgba(212,180,131,0.1)',
+      '--t-border2':   'rgba(212,180,131,0.22)',
+      '--t-text':      '#ece5d8',
+      '--t-muted':     '#7a6a52',
+      '--t-dim':       '#332a1e',
+      '--t-accent':    '#d4b483',
+      '--t-accent2':   '#c9a84c',
+      '--t-accent-glow':     'rgba(212,180,131,0.18)',
+      '--t-accent-gradient': 'linear-gradient(90deg,#a07850,#e8d0a0,#a07850)',
+      '--t-card-shine':  'rgba(212,180,131,0.08)',
+      '--t-card-bevel':  'linear-gradient(90deg,transparent,rgba(212,180,131,0.28),transparent)',
+      '--t-card-face':   'linear-gradient(155deg,rgba(212,180,131,0.05) 0%,transparent 55%)',
+      '--t-card-radius': '10px',
+      '--t-card-shadow-near': 'rgba(0,0,0,0.3)',
+      '--t-card-shadow-far':  'rgba(0,0,0,0.5)',
+      '--t-font-display': "'Noto Serif JP', serif",
+      '--t-font-ui':      "'Noto Serif JP', serif",
+    },
+    3: { /* WED — Art Deco */
+      '--t-bg':        '#080e09',
+      '--t-surface':   '#0d1a0f',
+      '--t-surface2':  '#122014',
+      '--t-surface3':  '#172618',
+      '--t-border':    'rgba(200,168,75,0.1)',
+      '--t-border2':   'rgba(200,168,75,0.22)',
+      '--t-text':      '#f0e8d0',
+      '--t-muted':     '#5a5040',
+      '--t-dim':       '#253020',
+      '--t-accent':    '#c8a84b',
+      '--t-accent2':   '#e8d48a',
+      '--t-accent-glow':     'rgba(200,168,75,0.18)',
+      '--t-accent-gradient': 'linear-gradient(90deg,#a07830,#e8d48a,#a07830)',
+      '--t-card-shine':  'rgba(200,168,75,0.09)',
+      '--t-card-bevel':  'linear-gradient(90deg,transparent,rgba(200,168,75,0.3),transparent)',
+      '--t-card-face':   'linear-gradient(155deg,rgba(200,168,75,0.05) 0%,transparent 55%)',
+      '--t-card-radius': '0px',
+      '--t-card-shadow-near': 'rgba(0,0,0,0.35)',
+      '--t-card-shadow-far':  'rgba(0,0,0,0.55)',
+      '--t-font-display': "'Cormorant Garamond', serif",
+      '--t-font-ui':      "'Cormorant Garamond', serif",
+    },
+    4: { /* THU — Terra Verde (fixed: previously an exact copy of Sat) */
+      '--t-bg':        '#040603',
+      '--t-surface':   '#081109',
+      '--t-surface2':  '#0d180e',
+      '--t-surface3':  '#122012',
+      '--t-border':    'rgba(111,191,95,0.1)',
+      '--t-border2':   'rgba(111,191,95,0.22)',
+      '--t-text':      '#eef0e6',
+      '--t-muted':     '#4d6248',
+      '--t-dim':       '#1c2b1c',
+      '--t-accent':    '#6fbf5f',
+      '--t-accent2':   '#8fcf7f',
+      '--t-accent-glow':     'rgba(111,191,95,0.2)',
+      '--t-accent-gradient': 'linear-gradient(90deg,#4d8c44,#8fcf7f,#d99a5b)',
+      '--t-card-shine':  'rgba(111,191,95,0.09)',
+      '--t-card-bevel':  'linear-gradient(90deg,transparent,rgba(111,191,95,0.3),transparent)',
+      '--t-card-face':   'linear-gradient(155deg,rgba(111,191,95,0.06) 0%,transparent 55%)',
+      '--t-card-radius': '16px',
+      '--t-card-shadow-near': 'rgba(0,0,0,0.3)',
+      '--t-card-shadow-far':  'rgba(0,0,0,0.5)',
+      '--t-font-display': "'DM Serif Display', serif",
+      '--t-font-ui':      "'Pretendard', sans-serif",
+    },
+    5: { /* FRI — Synthwave */
+      '--t-bg':        '#06021a',
+      '--t-surface':   '#0d0428',
+      '--t-surface2':  '#130635',
+      '--t-surface3':  '#190842',
+      '--t-border':    'rgba(255,0,204,0.12)',
+      '--t-border2':   'rgba(255,0,204,0.25)',
+      '--t-text':      '#ffffff',
+      '--t-muted':     '#5c4080',
+      '--t-dim':       '#2a1050',
+      '--t-accent':    '#ff00cc',
+      '--t-accent2':   '#00eeff',
+      '--t-accent-glow':     'rgba(255,0,204,0.2)',
+      '--t-accent-gradient': 'linear-gradient(90deg,#ff00cc,#ffee00,#00eeff)',
+      '--t-card-shine':  'rgba(255,0,204,0.07)',
+      '--t-card-bevel':  'linear-gradient(90deg,transparent,rgba(255,0,204,0.28),transparent)',
+      '--t-card-face':   'linear-gradient(155deg,rgba(255,0,204,0.04) 0%,transparent 55%)',
+      '--t-card-radius': '0px',
+      '--t-card-shadow-near': 'rgba(255,0,204,0.12)',
+      '--t-card-shadow-far':  'rgba(0,0,0,0.6)',
+      '--t-font-display': "'Bungee', cursive",
+      '--t-font-ui':      "'Pretendard', sans-serif",
+    },
+    6: { /* SAT — Arctic Glass */
+      '--t-bg':        '#08122a',
+      '--t-surface':   '#0c1a38',
+      '--t-surface2':  '#102044',
+      '--t-surface3':  '#142650',
+      '--t-border':    'rgba(96,165,250,0.12)',
+      '--t-border2':   'rgba(96,165,250,0.24)',
+      '--t-text':      '#e8f0fe',
+      '--t-muted':     '#4a6090',
+      '--t-dim':       '#1e3060',
+      '--t-accent':    '#60a5fa',
+      '--t-accent2':   '#a5c8ff',
+      '--t-accent-glow':     'rgba(96,165,250,0.2)',
+      '--t-accent-gradient': 'linear-gradient(90deg,#60a5fa,#a5c8ff,#c7d7f0)',
+      '--t-card-shine':  'rgba(188,213,250,0.12)',
+      '--t-card-bevel':  'linear-gradient(90deg,transparent,rgba(188,213,250,0.32),transparent)',
+      '--t-card-face':   'linear-gradient(155deg,rgba(188,213,250,0.1) 0%,transparent 55%)',
+      '--t-card-radius': '16px',
+      '--t-card-shadow-near': 'rgba(0,0,0,0.28)',
+      '--t-card-shadow-far':  'rgba(10,30,80,0.38)',
+      '--t-font-display': "'Inter', sans-serif",
+      '--t-font-ui':      "'Inter', sans-serif",
+    },
+  };
+
+  /* ?day=0..6 lets you preview any theme without redeploying,
+     e.g. loading this dashboard tab with ?day=5 in the URL shows
+     Friday's theme. Falls back to the real current day otherwise. */
+  const _dayParam = new URLSearchParams(window.location.search).get('day');
+  const idx = (_dayParam !== null && /^[0-6]$/.test(_dayParam)) ? Number(_dayParam) : new Date().getDay();
+
+  const tokens = THEMES[idx] || THEMES[1];
+  const root = document.documentElement;
+  for (const [k, v] of Object.entries(tokens)) root.style.setProperty(k, v);
+
+  /* Expose day index for JS below */
+  window._dashDayIdx = idx;
+})();
+</script>
+
+<!-- ══════════════════════════════════════════════════════════
+     HTML
+══════════════════════════════════════════════════════════ -->
+<div class="sm-dashboard-wrap" id="smDashboardWrap">
+
+<svg id="dashCreature1" class="bg-creature" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"></svg>
+<svg id="dashCreature2" class="bg-creature second" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"></svg>
+
+<div class="sm-root">
+
+  <!-- ① HERO : identity · today status · fortune · clock -->
+  <header class="dcard hero">
+    <div class="dash-id">
+      <div id="heroAvatar" class="avatar" aria-hidden="true">·</div>
+      <div style="min-width:0;">
+        <div class="sm-hero-label"><span class="live-dot" aria-hidden="true"></span><span id="heroGreeting">Welcome</span></div>
+        <div id="mainWelcomeMsg" class="sm-hero-name"></div>
+        <div id="todayStatusPill" class="status-pill none">● Loading today…</div>
+      </div>
+    </div>
+    <div id="fortuneArea"></div>
+    <div class="hero-clock">
+      <div id="heroClock" class="clock-big">--:--:--</div>
+      <div id="liveDate" class="sm-live-date"></div>
+    </div>
+  </header>
+
+  <!-- Leave status alert -->
+  <div id="leaveStatusAlert">
+    <div id="leaveAlertContent" class="sm-leave-alert">
+      <span id="leaveAlertIcon" class="sm-leave-alert-icon"></span>
+      <div>
+        <div id="leaveAlertTitle" class="sm-leave-alert-title"></div>
+        <div id="leaveAlertMsg"   class="sm-leave-alert-msg"></div>
+      </div>
+      <span class="sm-leave-alert-close"
+            onclick="document.getElementById('leaveStatusAlert').classList.remove('visible')">&times;</span>
+    </div>
+  </div>
+
+  <!-- ② KPI STRIP : today in/out + this-month summary -->
+  <section id="monthSummaryCard" class="kpi-row" aria-label="Summary">
+    <div class="dcard kpi in lift">
+      <div class="dlabel">☀ In Time</div>
+      <div id="todayInDisplay" class="kpi-val">—</div>
+      <div id="kpiWorked" class="kpi-foot">Not checked in</div>
+    </div>
+    <div class="dcard kpi out lift">
+      <div class="dlabel">🌙 Out Time</div>
+      <div id="todayOutDisplay" class="kpi-val">—</div>
+      <div id="kpiOutFoot" class="kpi-foot">Auto out --:--</div>
+    </div>
+    <div class="dcard kpi p lift">
+      <div class="dlabel">✔ Present</div>
+      <div id="sumPresent" class="kpi-val">—</div>
+      <div id="kpiWorkdays" class="kpi-foot">of -- workdays</div>
+    </div>
+    <div class="dcard kpi l lift">
+      <div class="dlabel">⏰ Late</div>
+      <div id="sumLate" class="kpi-val">—</div>
+      <div id="kpiLatePct" class="kpi-foot">--% of present</div>
+    </div>
+    <div class="dcard kpi v lift">
+      <div class="dlabel">✈ Leave</div>
+      <div id="sumLeave" class="kpi-val">—</div>
+      <div class="kpi-foot">days this month</div>
+    </div>
+    <div class="dcard kpi rate lift">
+      <div class="ring">
+        <svg viewBox="0 0 80 80"><circle class="trk" cx="40" cy="40" r="32"/><circle id="rateRing" class="val" cx="40" cy="40" r="32"/></svg>
+        <b id="sumRatePct">--%</b>
+      </div>
+      <div class="rate-info">
+        <div class="card-head" style="margin:0"><div class="dlabel">Attendance Rate</div><div id="summaryMonthLabel" class="sm-month-tag"></div></div>
+        <div class="sm-bar"><div id="sumRateBar" class="sm-bar-fill" style="width:0%;background:var(--t-green);"></div></div>
+        <div class="kpi-sub"><span id="sumAvgIn">Avg In: --:--</span><span id="sumAvgOut">Avg Out: --:--</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ③ MAIN : calendar + today panel -->
+  <div class="dash-main">
+
+    <section class="dcard sm-cal-card">
+      <div class="sm-cal-header">
+        <div id="currentMonthYear" class="sm-cal-title"></div>
+        <div class="cal-legend">
+          <span style="--lc:#10b981">On time</span><span style="--lc:#f43f5e">Late</span>
+          <span style="--lc:#f59e0b">Leave</span><span style="--lc:#94a3b8">Out</span>
+        </div>
+        <div class="sm-cal-nav">
+          <button onclick="changeMonth(-1)" class="sm-nav-btn">PREV</button>
+          <button onclick="goToday()"       class="sm-nav-btn today-btn">TODAY</button>
+          <button onclick="changeMonth(1)"  class="sm-nav-btn">NEXT</button>
+        </div>
+      </div>
+      <div class="overflow-x-auto no-scrollbar">
+        <table class="sm-cal-table">
+          <colgroup>
+            <col class="weekend">
+            <col class="weekday"><col class="weekday"><col class="weekday"><col class="weekday"><col class="weekday">
+            <col class="weekend">
+          </colgroup>
+          <thead>
+            <tr>
+              <th class="sun">Sun</th>
+              <th>Mon</th><th>Tue</th><th>Wed</th><th>Thu</th><th>Fri</th>
+              <th class="sat">Sat</th>
+            </tr>
+          </thead>
+          <tbody id="calendarBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <div class="side-col">
+      <aside class="dcard roster">
+        <div class="card-head">
+          <div class="card-title"><i>👥</i>Team Today</div>
+          <div id="allStaffCount" class="sm-all-staff-count">0</div>
+        </div>
+        <div class="team-pulse">
+          <div class="pulse"><b id="tpIn" style="color:var(--t-green)">–</b><span>Checked in</span></div>
+          <div class="pulse"><b id="tpLate" style="color:var(--t-red)">–</b><span>Late</span></div>
+          <div class="pulse"><b id="tpLeave" style="color:var(--t-amber)">–</b><span>On leave</span></div>
+        </div>
+        <div id="leaveTodayList" class="leave-chips"></div>
+        <div id="allStaffList" class="no-scrollbar"></div>
+      </aside>
+
+      <section class="dcard punct">
+        <div class="card-head">
+          <div class="card-title"><i>📊</i>My Check-in · 10 Days</div>
+          <span id="pcStreak" class="badge b">–</span>
+        </div>
+        <div id="pcChart" class="pc-wrap"><div class="skel" style="grid-column:1/-1"></div></div>
+        <div class="pc-foot"><span id="pcAvg">Avg in --:--</span><span id="pcOnTime">On-time --%</span></div>
+      </section>
+    </div>
+  </div>
+
+  <!-- ④ SUMMARY ROW : work report · vacation · schedule -->
+  <div class="sum-grid">
+    <section class="dcard sum-card lift">
+      <div class="card-head">
+        <div class="card-title"><i>📝</i>Work Report</div>
+        <button class="go-btn" onclick="window.switchTab && window.switchTab('work')">Open ›</button>
+      </div>
+      <div id="wrWeek" class="week-dots"><div class="skel" style="grid-column:1/-1"></div></div>
+      <div class="rep-today">
+        <div class="rep-row"><span class="dlabel">Today</span><span id="wrTodayBadge" class="badge a">Checking…</span></div>
+        <div id="wrTodayText" class="rep-text"></div>
+      </div>
+    </section>
+
+    <section class="dcard sum-card lift">
+      <div class="card-head">
+        <div class="card-title"><i>✈️</i>Vacation <span id="vacYear" class="dlabel" style="margin-left:2px"></span></div>
+        <button class="go-btn" onclick="window.switchTab && window.switchTab('vacation')">Open ›</button>
+      </div>
+      <div class="vac-stats">
+        <div class="vs"><b id="vacUsed" style="color:var(--t-accent)">–</b><span>Days used</span></div>
+        <div class="vs"><b id="vacPending" style="color:var(--t-amber)">–</b><span>Pending</span></div>
+        <div class="vs"><b id="vacRejected" style="color:var(--t-red)">–</b><span>Rejected</span></div>
+      </div>
+      <div id="vacTypeBar" class="type-bar"></div>
+      <div id="vacTypeLegend" class="type-legend"></div>
+      <div id="vacNext" class="next-leave">No upcoming leave</div>
+    </section>
+
+    <section class="dcard sum-card lift">
+      <div class="card-head">
+        <div class="card-title"><i>📅</i>Upcoming Schedule</div>
+        <button class="go-btn" onclick="window.switchTab && window.switchTab('schedule')">Open ›</button>
+      </div>
+      <div id="evList" class="ev-list"><div class="skel"></div><div class="skel"></div></div>
+    </section>
+  </div>
+
+  <!-- ⑤ BOTTOM DOCK : check-in / check-out -->
+  <section class="dcard att-dock" aria-label="Attendance panel">
+    <div class="dock-grid">
+
+      <div class="dock-field dock-time" id="timeInputWrapper">
+        <div class="dlabel"><span>Time (24H)</span><b>STD <span id="displayStdTime">--:--</span></b></div>
+        <input type="text" id="manualTime" placeholder="00:00:00" maxlength="8" class="sm-time-input" inputmode="numeric" autocomplete="off">
+      </div>
+
+      <div class="dock-field dock-status">
+        <div class="dlabel"><span>Status</span></div>
+        <select id="specialStatus" onchange="toggleInputMode()" class="sm-select">
+          <option value="">--- REGULAR ---</option>
+          <option value="WO">WO — Work Out</option>
+          <option value="PEL">PEL — Personal Leave</option>
+          <option value="ANL">ANL — Annual Leave</option>
+          <option value="HAL">HAL — Half Day Leave</option>
+          <option value="SIL">SIL — Sick Leave</option>
+          <option value="SPL">SPL — Special Leave</option>
+        </select>
+      </div>
+
+      <div class="dock-field dock-act">
+        <div class="dlabel"><span>Check In / Check Out</span></div>
+        <div id="buttonArea">
+          <button id="btnIn"  onclick="handleAttendance('attend')" class="sm-btn in">SET IN</button>
+          <button id="btnOut" onclick="handleAttendance('leave')"  class="sm-btn out">SET OUT</button>
+        </div>
+        <div id="specialButtonArea">
+          <button onclick="handleSpecialStatus()" class="sm-btn special">SAVE STATUS</button>
+        </div>
+      </div>
+
+      <div class="dock-field dock-nav" style="justify-content:flex-end;">
+        <button onclick="window.switchTab && window.switchTab('all')" class="sm-all-nav-btn">
+          <img src="images/gif/click.gif" alt="">
+          <span>All Staff</span>
+        </button>
+      </div>
+
+    </div>
+  </section>
+
+</div><!-- /sm-root -->
+</div><!-- /sm-dashboard-wrap -->
+
+<script>
+/* Device mode: same rule as the host page's applyDeviceClass(), applied locally
+   so the dashboard stays correct even if the host classes are missing. */
+(function () {
+  const wrap = document.getElementById('smDashboardWrap');
+  if (!wrap || !window.matchMedia) return;
+  const mq = window.matchMedia('(hover:hover) and (pointer:fine) and (min-width:1025px)');
+  const apply = () => { wrap.dataset.device = mq.matches ? 'desktop' : 'mobile'; };
+  apply();
+  mq.addEventListener('change', apply);
+  const prev = window._leavePageCleanup;
+  window._leavePageCleanup = function () {
+    mq.removeEventListener('change', apply);
+    if (typeof prev === 'function') prev();
+  };
+})();
+</script>
+
+<!-- ══════════════════════════════════════════════════════════
+     JAVASCRIPT — original logic (v2) + jktYMD date fix + widget hook
+     (plus the creature paint + tab-visibility pause additions,
+     both isolated to their own IIFE-scoped listeners/cleanup)
+══════════════════════════════════════════════════════════ -->
+<script>
+/* ── Fortune ── */
+function showFortune() {
+  const fortunes = [
+    "Waktunya istirahat kopi sejenak! ☕","Item Keberuntungan: Pulpen biru 🖋️","Fokus Anda luar biasa hari ini! 🔥",
+    "Sapa rekan kerja Anda hari ini! 😊","Manjakan diri dengan makan siang yang enak! 🍱","Bagaimana kalau peregangan sejenak? 🧘",
+    "Senyum Anda mencerahkan tim ini! ✨","Rencanakan sesuatu yang seru setelah kerja! 🎈","Kesuksesan sedang menuju ke arah Anda! 🚀",
+    "Dengarkan lagu favorit Anda sekarang 🎵","Anda melakukan pekerjaan yang luar biasa! 👍","Jangan lupa minum air putih 💧",
+    "Ada kejutan kecil menanti Anda 🎁","Percayalah pada potensi Anda! 🌟","Tarik napas dalam-dalam santai sejenak 🌬️",
+    "Warna Keberuntungan: Hijau Zamrud 🟢","Kerja keras Anda akan membuahkan hasil! 💰","Tetap positif, kerja keras! ✨",
+    "Efisiensi adalah nama tengah Anda hari ini ⏱️","Seseorang berterima kasih atas bantuan Anda! ❤️",
+    "Hari ini hari yang sempurna untuk awal yang baru 🌅","Yang terbaik masih akan datang! 🌈",
+    "Jangan lupa berkedip! Istirahatkan mata Anda 👀","Kreativitas Anda tidak ada batasnya 🎨",
+    "Teruslah melangkah, Anda hampir sampai! 🏁","Kata-kata baik sangat berarti bagi orang lain 🗣️",
+    "Keberuntungan memihak mereka yang berani! 💪","Keajaiban terjadi di luar zona nyaman Anda ✨",
+    "Anda lebih mampu dari yang Anda kira 🧠","JACKPOT! Keberuntungan super langka! 🎰"
+  ];
+  const area = document.getElementById('fortuneArea');
+  if (!area) return;
+  const div = document.createElement('div');
+  div.className = 'fortune-bubble';
+  div.textContent = fortunes[Math.floor(Math.random() * fortunes.length)];
+  area.innerHTML = '';
+  area.appendChild(div);
+}
+setTimeout(showFortune, 1000);
+
+function getJakartaDate() {
+  return new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Jakarta" }));
+}
+/* Local Y-M-D of a Jakarta wall-clock Date. toISOString() converts to UTC,
+   which shifted "today" back one day between 00:00 and 07:00 WIB. */
+function jktYMD(d) {
+  d = d || getJakartaDate();
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+
+/* ══════════════════════════════════════════════════════════
+   ORIGINAL PER-DAY CREATURES + CPU-saving pause
+   Each creature is original artwork (not a reproduction of any
+   licensed character), recoloured to this page's own per-day
+   --t-accent/--t-accent2 tokens above, matching the same
+   species already used on the login and main-menu screens.
+   Static markup only -- all movement/colour is CSS, so there is
+   zero per-frame JS cost. Listeners are tracked locally and torn
+   down in _leavePageCleanup below, since this fragment may be
+   re-inserted each time its tab is opened.
+══════════════════════════════════════════════════════════ */
+(function () {
+  const CREATURE_SVGS = {
+    0: /* Sun — "Emberwing", rose-amber */
+      '<defs><radialGradient id="dGradSun" cx="50%" cy="30%" r="80%">' +
+      '<stop offset="0%" stop-color="#fed398"/><stop offset="50%" stop-color="#f97316"/><stop offset="100%" stop-color="#be185d"/>' +
+      '</radialGradient></defs>' +
+      '<path d="M100 148 Q52 136 40 86 Q66 98 78 72 Q70 48 96 36 Q100 54 104 36 Q130 48 122 72 Q134 98 160 86 Q148 136 100 148Z" fill="url(#dGradSun)"/>' +
+      '<circle cx="85" cy="98" r="7" fill="#170a09"/><circle cx="115" cy="98" r="7" fill="#170a09"/>' +
+      '<path d="M87 118 Q100 128 113 118" stroke="#170a09" stroke-width="5" fill="none" stroke-linecap="round"/>',
+    1: /* Mon — "Circuitling", cyan/indigo/violet */
+      '<defs><linearGradient id="dGradMon" x1="0%" y1="0%" x2="100%" y2="100%">' +
+      '<stop offset="0%" stop-color="#7dd8ff"/><stop offset="50%" stop-color="#818cf8"/><stop offset="100%" stop-color="#c084fc"/>' +
+      '</linearGradient></defs>' +
+      '<path d="M100 18 L156 78 L146 140 L54 140 L44 78 Z" fill="url(#dGradMon)"/>' +
+      '<line x1="100" y1="6" x2="100" y2="20" stroke="#7dd8ff" stroke-width="4"/>' +
+      '<circle cx="100" cy="6" r="7" fill="#fef08a"/>' +
+      '<circle cx="100" cy="90" r="26" fill="#02040a"/><circle cx="100" cy="90" r="12" fill="#fef08a"/>' +
+      '<rect x="66" y="132" width="17" height="30" rx="5" fill="url(#dGradMon)"/>' +
+      '<rect x="117" y="132" width="17" height="30" rx="5" fill="url(#dGradMon)"/>',
+    2: /* Tue — "Sumigoro", ink-gold */
+      '<defs><radialGradient id="dGradTue" cx="35%" cy="30%" r="80%">' +
+      '<stop offset="0%" stop-color="#f3e0b8"/><stop offset="55%" stop-color="#d4b483"/><stop offset="100%" stop-color="#8a6a3e"/>' +
+      '</radialGradient></defs>' +
+      '<ellipse cx="100" cy="112" rx="78" ry="62" fill="url(#dGradTue)"/>' +
+      '<path d="M52 58 Q58 18 80 50 Z" fill="url(#dGradTue)"/><path d="M148 58 Q142 18 120 50 Z" fill="url(#dGradTue)"/>' +
+      '<path d="M72 104 Q84 116 96 104" stroke="#0c0906" stroke-width="6" fill="none" stroke-linecap="round"/>' +
+      '<path d="M104 104 Q116 116 128 104" stroke="#0c0906" stroke-width="6" fill="none" stroke-linecap="round"/>' +
+      '<path d="M88 134 Q100 144 112 134" stroke="#0c0906" stroke-width="5" fill="none" stroke-linecap="round"/>',
+    3: /* Wed — "Vaultwyrm", olive-gold */
+      '<defs><linearGradient id="dGradWed" x1="0%" y1="0%" x2="100%" y2="0%">' +
+      '<stop offset="0%" stop-color="#f3dd8a"/><stop offset="50%" stop-color="#c8a84b"/><stop offset="100%" stop-color="#7a5f24"/>' +
+      '</linearGradient></defs>' +
+      '<path d="M18 126 Q60 58 100 90 Q140 58 182 126 Q140 150 100 138 Q60 150 18 126Z" fill="url(#dGradWed)"/>' +
+      '<path d="M83 60 L100 10 L117 60Z" fill="url(#dGradWed)"/>' +
+      '<path d="M56 68 L72 28 L88 64Z" fill="url(#dGradWed)"/>' +
+      '<path d="M112 64 L128 28 L144 68Z" fill="url(#dGradWed)"/>' +
+      '<rect x="84" y="94" width="14" height="14" fill="#080e09" transform="rotate(45 91 101)"/>' +
+      '<rect x="102" y="94" width="14" height="14" fill="#080e09" transform="rotate(45 109 101)"/>',
+    4: /* Thu — "Terraleaf", green */
+      '<defs><radialGradient id="dGradThu" cx="40%" cy="25%" r="85%">' +
+      '<stop offset="0%" stop-color="#c8f0a8"/><stop offset="55%" stop-color="#6fbf5f"/><stop offset="100%" stop-color="#2c6b2a"/>' +
+      '</radialGradient></defs>' +
+      '<ellipse cx="100" cy="118" rx="76" ry="54" fill="url(#dGradThu)"/>' +
+      '<path d="M54 66 Q40 22 72 46 Q66 60 54 66Z" fill="url(#dGradThu)"/>' +
+      '<path d="M146 66 Q160 22 128 46 Q134 60 146 66Z" fill="url(#dGradThu)"/>' +
+      '<circle cx="70" cy="78" r="8" fill="#d99a5b" opacity="0.75"/><circle cx="134" cy="74" r="7" fill="#d99a5b" opacity="0.75"/>' +
+      '<circle cx="80" cy="110" r="9" fill="#040603"/><circle cx="120" cy="110" r="9" fill="#040603"/>' +
+      '<path d="M84 140 Q100 152 116 140" stroke="#040603" stroke-width="6" fill="none" stroke-linecap="round"/>',
+    5: /* Fri — "Arcadebat", pink/cyan/yellow */
+      '<defs><linearGradient id="dGradFri" x1="0%" y1="0%" x2="100%" y2="0%">' +
+      '<stop offset="0%" stop-color="#00eeff"/><stop offset="50%" stop-color="#ff00cc"/><stop offset="100%" stop-color="#ffee00"/>' +
+      '</linearGradient></defs>' +
+      '<path d="M100 98 L52 38 L70 90 L8 52 L48 106 L100 142 L152 106 L192 52 L130 90 L148 38Z" fill="url(#dGradFri)"/>' +
+      '<polygon points="82,102 94,82 100,102" fill="#06021a"/><polygon points="106,102 112,82 124,102" fill="#06021a"/>',
+    6: /* Sat — "Glacyshard", steel blue-white */
+      '<defs><linearGradient id="dGradSat" x1="0%" y1="0%" x2="100%" y2="100%">' +
+      '<stop offset="0%" stop-color="#eaf6ff"/><stop offset="50%" stop-color="#60a5fa"/><stop offset="100%" stop-color="#2f4f8a"/>' +
+      '</linearGradient></defs>' +
+      '<polygon points="100,14 148,72 130,152 70,152 52,72" fill="url(#dGradSat)"/>' +
+      '<polygon points="100,44 126,82 113,124 87,124 74,82" fill="#08122a" opacity="0.55"/>' +
+      '<circle cx="82" cy="90" r="7" fill="#08122a"/><circle cx="118" cy="90" r="7" fill="#08122a"/>'
+  };
+
+  const wrap = document.getElementById('smDashboardWrap');
+  const c1 = document.getElementById('dashCreature1');
+  const c2 = document.getElementById('dashCreature2');
+  if (!wrap || !c1) return; // fragment not present (shouldn't happen, but stay defensive)
+
+  const dayIdx = (typeof window._dashDayIdx === 'number') ? window._dashDayIdx : new Date().getDay();
+
+  const markup = CREATURE_SVGS[dayIdx] || CREATURE_SVGS[1];
+  c1.innerHTML = markup;
+  if (c2) c2.innerHTML = markup;
+
+  // Remove any stale theme-day-* class (in case this fragment gets
+  // re-inserted into the DOM by the host app's tab switcher) then tag
+  // the wrapper so the CSS above can pick the right roam/glow per day.
+  wrap.className = wrap.className.replace(/\btheme-day-\d\b/g, '').trim();
+  wrap.classList.add('sm-dashboard-wrap', `theme-day-${dayIdx}`);
+
+  // Phones: drop the companion creature to keep GPU layers minimal
+  if (window.matchMedia('(max-width: 640px)').matches && c2) c2.remove();
+
+  // Pause every ambient animation while the tab is hidden -- the main
+  // CPU/GPU cost lever for a page that already runs several loops
+  // (fortune bubble, warning pulse, blink, the creature roam).
+  const syncAnimState = () => wrap.classList.toggle('anim-paused', document.hidden);
+  document.addEventListener('visibilitychange', syncAnimState, { passive: true });
+  syncAnimState();
+
+  // Tear down on tab-leave, mirroring this file's existing cleanup pattern
+  const prevCleanup = window._leavePageCleanup;
+  window._leavePageCleanup = function () {
+    document.removeEventListener('visibilitychange', syncAnimState);
+    if (typeof prevCleanup === 'function') prevCleanup();
+  };
+})();
+
+(function () {
+  const user = sessionStorage.getItem('loggedInUser');
+  const db = firebase.database();
+  let leaveStatusRef = null;
+
+  /* Welcome */
+  const welcomeMsg = document.getElementById('mainWelcomeMsg');
+  if (welcomeMsg) {
+    welcomeMsg.innerText = user || '—';
+    db.ref(`users/${user}/displayName`).once('value', snap => {
+      welcomeMsg.innerText = snap.val() || user || '—';
+    });
+  }
+
+  if (user) { checkLeaveStatus(user); autoFillYesterdayLeave(user); }
+
+  let now = getJakartaDate();
+  let viewDate = new Date(now);
+  const y = now.getFullYear(), m = String(now.getMonth()+1).padStart(2,'0'), d = String(now.getDate()).padStart(2,'0');
+  const todayStr = `${y}-${m}-${d}`;
+  let standardTime = "", hasCheckedMissing = false;
+  const btnIn = document.getElementById('btnIn');
+  const timeInput = document.getElementById('manualTime');
+
+  /* Live date label */
+  const liveDate = document.getElementById('liveDate');
+  if (liveDate) liveDate.innerText = now.toLocaleDateString('en-US',{month:'short',day:'numeric',weekday:'short',timeZone:'Asia/Jakarta'}).toUpperCase();
+
+  /* ── Today In/Out ── */
+  function updateTodayStrip(data) {
+    const inEl  = document.getElementById('todayInDisplay');
+    const outEl = document.getElementById('todayOutDisplay');
+    if (!inEl || !outEl) return;
+    const rec = data && data[user] ? data[user] : null;
+    if (!rec) { inEl.textContent = '—'; outEl.textContent = '—'; return; }
+    if (typeof rec === 'string') { inEl.textContent = rec; outEl.textContent = '—'; return; }
+    if (rec.attend) {
+      const mt = rec.attend.match(/\d{1,2}:\d{2}/);
+      const prefix = rec.attend.includes('LATE') ? '⚠ ' : '';
+      inEl.textContent = prefix + (mt ? mt[0] : rec.attend);
+      inEl.style.color = rec.attend.includes('LATE') ? 'var(--t-red)' : 'var(--t-green)';
+    } else { inEl.textContent = '—'; }
+    if (rec.leave) {
+      const ml = rec.leave.match(/\d{1,2}:\d{2}/);
+      outEl.textContent = ml ? ml[0] : rec.leave;
+    } else { outEl.textContent = '—'; }
+  }
+
+  db.ref(`attendance/${todayStr}`).on('value', snap => {
+    if (!document.getElementById('todayInDisplay')) { db.ref(`attendance/${todayStr}`).off(); return; }
+    updateTodayStrip(snap.val());
+  });
+
+  /* ── Leave status ── */
+  function checkLeaveStatus(uid) {
+    leaveStatusRef = db.ref(`leaves/${uid}/${new Date().getFullYear()}`);
+    leaveStatusRef.on('value', snap => {
+      const alertDiv = document.getElementById('leaveStatusAlert');
+      if (!alertDiv) { leaveStatusRef.off(); return; }
+      const content = document.getElementById('leaveAlertContent');
+      const icon    = document.getElementById('leaveAlertIcon');
+      const title   = document.getElementById('leaveAlertTitle');
+      const msg     = document.getElementById('leaveAlertMsg');
+      if (!content || !icon || !title || !msg) { leaveStatusRef.off(); return; }
+      const leaves = snap.val(); if (!leaves) return;
+      const target = Object.values(leaves).find(l => l.status === 'Pending' || l.status === 'Rejected');
+      if (target) {
+        alertDiv.classList.add('visible');
+        if (target.status === 'Pending') {
+          content.className = 'sm-leave-alert pending animate-pulse-slow';
+          icon.innerText = '⏳'; title.className = 'sm-leave-alert-title pending'; title.innerText = 'Leave Request Pending';
+          msg.innerText = `${target.type} (${target.startDate}) awaiting approval.`;
+        } else {
+          content.className = 'sm-leave-alert rejected';
+          icon.innerText = '🚫'; title.className = 'sm-leave-alert-title rejected'; title.innerText = 'Leave Request Rejected';
+          msg.innerText = `${target.type} was rejected. Check admin memo.`;
+        }
+      } else { alertDiv.classList.remove('visible'); }
+    });
+  }
+
+  /* ── Auto-fill yesterday leave ── */
+  function autoFillYesterdayLeave(uid) {
+    const now = getJakartaDate(), dow = now.getDay();
+    const target = getJakartaDate();
+    if (dow === 1) target.setDate(now.getDate()-3); else target.setDate(now.getDate()-1);
+    const ty=target.getFullYear(), tm=String(target.getMonth()+1).padStart(2,'0'), td=String(target.getDate()).padStart(2,'0');
+    const tStr=`${ty}-${tm}-${td}`, tdow=target.getDay();
+    if (tdow===0||tdow===6) return;
+    db.ref('settings/config/autoLeave').once('value', cs => {
+      const autoLeaveTime = cs.val()||"18:00";
+      db.ref('attendance/'+tStr).once('value', snap => {
+        const all=snap.val(); if (!all) return;
+        const my=all[uid];
+        if (my&&typeof my==='object'&&my.attend&&!my.leave) {
+          db.ref(`attendance/${tStr}/${uid}`).update({leave:autoLeaveTime}).then(()=>{ if(typeof renderCalendar==='function') renderCalendar(); });
+        }
+      });
+    });
+  }
+
+  /* ── Live clock ── */
+  function updateLiveTime() {
+    if (!document.getElementById('manualTime')) return;
+    if (document.activeElement === timeInput) return;
+    const n = getJakartaDate();
+    timeInput.value = `${String(n.getHours()).padStart(2,'0')}:${String(n.getMinutes()).padStart(2,'0')}:${String(n.getSeconds()).padStart(2,'0')}`;
+  }
+  const liveTimeTimer = setInterval(updateLiveTime, 1000);
+  updateLiveTime();
+
+  /* ── Late Warning ── */
+  function checkLateWarning() {
+    if (!document.getElementById('btnIn')) return;
+    if (!standardTime) return;
+    const now = getJakartaDate();
+    const [sH, sM] = standardTime.split(':').map(Number);
+    const stdMins = sH*60+sM, nowMins = now.getHours()*60+now.getMinutes();
+    const btn = document.getElementById('btnIn'); if (!btn) return;
+    db.ref(`attendance/${todayStr}/${user}/attend`).once('value', snap => {
+      if (snap.val()) { btn.style.background='var(--t-green)'; btn.innerHTML='SET IN'; return; }
+      if (nowMins > stdMins+5) {
+        btn.style.background='linear-gradient(135deg,#f43f5e,#dc2626)';
+        btn.innerHTML=`⚠ SET IN (LATE +${nowMins-stdMins}m)`;
+      } else if (nowMins > stdMins-10) {
+        btn.style.background='linear-gradient(135deg,#f59e0b,#d97706)';
+        btn.innerHTML=`⏰ SET IN (Hurry!)`;
+      } else { btn.style.background='linear-gradient(135deg,#10b981,#059669)'; btn.innerHTML='SET IN'; }
+    });
+  }
+  const lateWarnTimer = setInterval(checkLateWarning, 30000);
+  checkLateWarning();
+
+  /* Time input formatter */
+  timeInput.addEventListener('input', e => {
+    let v = e.target.value.replace(/[^0-9]/g,'');
+    if (v.length>=5) v=v.substring(0,2)+':'+v.substring(2,4)+':'+v.substring(4,6);
+    else if (v.length>=3) v=v.substring(0,2)+':'+v.substring(2,4);
+    e.target.value=v;
+  });
+
+  function isValidTime(t) { return t && /^([01][0-9]|2[0-3]):([0-5][0-9])(:([0-5][0-9]))?$/.test(t); }
+
+  /* ── Config ── */
+  let config = { LLMAPIkey:"", autoLeave:"18:00", stdAttendance:"08:00" };
+
+  db.ref('settings/config').on('value', snap => {
+    if (!document.getElementById('manualTime')) { db.ref('settings/config').off(); return; }
+    const data=snap.val(); if (data) { config={...config,...data}; const e=document.getElementById('displayStdTime'); if(e) e.innerText=config.stdAttendance; standardTime=config.stdAttendance; }
+  });
+  db.ref('settings/config/stdAttendance').on('value', snap => {
+    if (!document.getElementById('manualTime')) { db.ref('settings/config/stdAttendance').off(); return; }
+    const v=snap.val(); if (v) { standardTime=v; const e=document.getElementById('displayStdTime'); if(e) e.innerText=v; if(btnIn) btnIn.disabled=false; }
+  });
+
+  /* ── Handle Attendance ── */
+  window.handleAttendance = function(type) {
+    if (!type||typeof type!=='string') return;
+    const btn=type==='attend'?document.getElementById('btnIn'):document.getElementById('btnOut');
+    if (btn.disabled) return;
+    const rawTime=timeInput.value;
+    if (!isValidTime(rawTime)) { alert("Please enter a valid time (HH:mm:ss)."); return; }
+    btn.disabled=true; btn.style.opacity="0.5";
+    const parts=rawTime.split(':'), storageTime=`${parts[0]}:${parts[1]}`;
+    db.ref('users/'+user+'/WarnFlag').once('value', wSnap => {
+      const warnFlag=wSnap.val();
+      db.ref('attendance/'+todayStr+'/'+user).once('value', snap => {
+        const cur=snap.val()||{};
+        if (type==='attend'&&cur.attend) { alert("Attendance time has already been set."); btn.disabled=false; btn.style.opacity="1"; return; }
+        let finalVal=storageTime;
+        if (type==='attend') {
+          if (!standardTime) { alert("Standard time is loading..."); btn.disabled=false; btn.style.opacity="1"; return; }
+          if (warnFlag==="off") { finalVal=`ATT(${storageTime})`; }
+          else { const [iH,iM]=storageTime.split(':').map(Number),[sH,sM]=standardTime.split(':').map(Number); finalVal=(iH*60+iM<=sH*60+sM)?`ATT(${storageTime})`:`LATE(${storageTime})`; }
+        }
+        if (confirm(`Update ${type.toUpperCase()} to ${finalVal}?`)) {
+          db.ref('attendance/'+todayStr+'/'+user).update({[type]:finalVal})
+          .then(()=>{ alert("Success!"); })
+          .finally(()=>{ btn.disabled=false; btn.style.opacity="1"; });
+        } else { btn.disabled=false; btn.style.opacity="1"; }
+      });
+    });
+  };
+
+  /* ── Attendance Stats ── */
+  function updateAttendanceStats(data) {
+    const vy=viewDate.getFullYear(), vm=viewDate.getMonth()+1;
+    let total=0,late=0,att=0,totalLeaveMins=0,leaveCnt=0;
+    Object.keys(data).forEach(ds=>{
+      const [yr,mo]=ds.split('-').map(Number);
+      if (yr===vy&&mo===vm) {
+        const rec=data[ds][user];
+        if (rec&&typeof rec==='object'&&rec.attend) {
+          total++; if(rec.attend.includes("LATE")) late++; else if(rec.attend.includes("ATT")) att++;
+          if(rec.leave){const tm=rec.leave.match(/(\d{2}):(\d{2})/);if(tm){totalLeaveMins+=(parseInt(tm[1])*60+parseInt(tm[2]));leaveCnt++;}}
+        }
+      }
+    });
+    const ratio=total>0?Math.round((late/total)*100):0;
+    const pct=document.getElementById('lateRatioPercent'),bar=document.getElementById('lateRatioBar'),card=document.getElementById('weeklySummaryCard'),status=document.getElementById('lateRatioStatus'),warnIcon=document.getElementById('warningIcon');
+    if (pct) pct.innerText=`${ratio}%`;
+    if (bar&&card&&status&&warnIcon) {
+      bar.style.width=`${ratio}%`;
+      if (ratio>=50) { bar.className="sm-bar-fill warning"; card.classList.add('warning-pulse'); status.innerText="Aku terlambat!"; status.className="sm-stats-status warning animate-blink"; if(pct){pct.classList.add('animate-blink','warning');} warnIcon.classList.add('visible'); }
+      else { bar.className="sm-bar-fill"; card.classList.remove('warning-pulse'); status.innerText="GOOD STANDING"; status.className="sm-stats-status"; if(pct){pct.classList.remove('animate-blink','warning');} warnIcon.classList.remove('visible'); }
+    }
+    const sc=document.getElementById('statCounts'); if(sc) sc.innerText=`T:${total} | A:${att} | L:${late}`;
+    const avg=document.getElementById('avgLeaveTime');
+    if (avg) { if(leaveCnt>0){const a=Math.round(totalLeaveMins/leaveCnt);avg.innerText=`Avg Out: ${String(Math.floor(a/60)).padStart(2,'0')}:${String(a%60).padStart(2,'0')}`;}else avg.innerText="Avg Out: --:--"; }
+  }
+
+  /* ── Toggle Input Mode ── */
+  window.toggleInputMode = function() {
+    const status=document.getElementById('specialStatus').value;
+    const tw=document.getElementById('timeInputWrapper');
+    const ba=document.getElementById('buttonArea');
+    const sba=document.getElementById('specialButtonArea');
+    if (status!=="") { tw.style.opacity="0.3"; tw.style.pointerEvents="none"; ba.style.display="none"; sba.style.display="block"; }
+    else { tw.style.opacity="1"; tw.style.pointerEvents=""; ba.style.display=""; sba.style.display="none"; }
+  };
+
+  window.handleSpecialStatus = function() {
+    const status=document.getElementById('specialStatus').value; if (!status) return;
+    if (confirm(`Set status to ${status}?`)) {
+      db.ref('attendance/'+todayStr+'/'+user).set(status).then(()=>{ alert("Success."); document.getElementById('specialStatus').value=""; toggleInputMode(); });
+    }
+  };
+
+  /* ── Calendar navigation ── */
+  window.goToday    = function() { viewDate=getJakartaDate(); renderCalendar(); };
+  window.changeMonth = function(offset) { viewDate.setMonth(viewDate.getMonth()+offset); renderCalendar(); };
+
+  /* ── Render Calendar ── */
+  function renderCalendar() {
+    const year=viewDate.getFullYear(), month=viewDate.getMonth();
+    const firstDay=new Date(year,month,1).getDay(), lastDate=new Date(year,month+1,0).getDate();
+    const mye=document.getElementById('currentMonthYear');
+    if (mye) mye.innerText=viewDate.toLocaleString('en-US',{month:'long',year:'numeric'}).toUpperCase();
+    db.ref('attendance').off();
+
+    db.ref('attendance').on('value', snap => {
+      const tbody=document.getElementById('calendarBody');
+      if (!tbody) { db.ref('attendance').off(); return; }
+      const data=snap.val()||{};
+      updateAttendanceStats(data);
+      updateMonthSummary(data);
+      updateAllStaffToday();
+      window._dashLastAtt = data;
+      if (typeof window._dashOnAttendance === 'function') window._dashOnAttendance(data);
+      if (!hasCheckedMissing) { checkMissingRecords(data); hasCheckedMissing=true; }
+
+      tbody.innerHTML=''; let dc=1;
+      for (let i=0;i<6;i++) {
+        let row=document.createElement('tr');
+        for (let j=0;j<7;j++) {
+          let cell=document.createElement('td');
+          if (i===0&&j<firstDay||dc>lastDate) { row.appendChild(cell); continue; }
+          const dStr=`${year}-${String(month+1).padStart(2,'0')}-${String(dc).padStart(2,'0')}`;
+          const rec=data[dStr]?data[dStr][user]:null;
+          if (j===0) cell.classList.add('sun-cell'); else if (j===6) cell.classList.add('sat-cell');
+          if (dStr===todayStr) cell.classList.add('today-highlight');
+          cell.style.cursor='pointer';
+          cell.onclick=()=>openEditPopup(dStr,rec);
+          const numCls=j===0?'sun':j===6?'sat':dStr===todayStr?'today':'';
+          let content=`<div class="sm-cal-date ${numCls}">${dc}</div>`;
+          if (rec) {
+            if (typeof rec==='string') { content+=`<span class="time-label other-color">${rec}</span>`; }
+            else {
+              let at=rec.attend||"";
+              if (at) { const am=at.match(/(\d{1,2}:\d{2})/),px=at.includes("LATE")?"LATE":"ATT",cl=at.includes("ATT")?"att-color":"late-color"; content+=`<span class="time-label ${cl}">☀${am?px+'('+am[1]+')':at}</span>`; }
+              if (rec.leave) { const lm=rec.leave.match(/(\d{1,2}:\d{2})/); content+=`<span class="time-label out-time">🌙${lm?lm[1]:rec.leave}</span>`; }
+            }
+          }
+          cell.innerHTML=content; row.appendChild(cell); dc++;
+        }
+        tbody.appendChild(row); if (dc>lastDate) break;
+      }
+    });
+  }
+
+  /* ── Month Summary ── */
+  function updateMonthSummary(data) {
+    const vy=viewDate.getFullYear(), vm=viewDate.getMonth();
+    const monthStr=`${vy}-${String(vm+1).padStart(2,'0')}`;
+    const leaveTypes=['PEL','ANL','HAL','SIL','SPL','WO'];
+    let present=0,late=0,leave=0,workdays=0,totalInMins=0,inCount=0,totalOutMins=0,outCount=0;
+    const lastDay=new Date(vy,vm+1,0).getDate();
+    for (let d=1;d<=lastDay;d++) {
+      const dow=new Date(vy,vm,d).getDay(); if (dow===0||dow===6) continue;
+      const dStr=`${monthStr}-${String(d).padStart(2,'0')}`;
+      const today=jktYMD(); if (dStr>today) continue;
+      workdays++;
+      const rec=data[dStr]?.[user]; if (!rec) continue;
+      if (typeof rec==='string') { if(leaveTypes.includes(rec)) leave++; }
+      else if (rec.attend) {
+        if (leaveTypes.includes(rec.attend)) { leave++; continue; }
+        present++; if (rec.attend.includes('LATE')) late++;
+        const inMatch=rec.attend.match(/(\d{1,2}):(\d{2})/);
+        if (inMatch) { totalInMins+=parseInt(inMatch[1])*60+parseInt(inMatch[2]); inCount++; }
+        if (rec.leave) { const outMatch=rec.leave.match(/(\d{1,2}):(\d{2})/); if(outMatch){totalOutMins+=parseInt(outMatch[1])*60+parseInt(outMatch[2]);outCount++;} }
+      }
+    }
+    const rate=workdays>0?Math.round((present/workdays)*100):0;
+    const toTime=mins=>`${String(Math.floor(mins/60)).padStart(2,'0')}:${String(mins%60).padStart(2,'0')}`;
+    const barColor=rate>=90?'var(--t-green)':rate>=70?'var(--t-amber)':'var(--t-red)';
+    const el=id=>document.getElementById(id);
+    if(el('sumPresent'))  el('sumPresent').innerText=present;
+    if(el('sumLate'))     el('sumLate').innerText=late;
+    if(el('sumLeave'))    el('sumLeave').innerText=leave;
+    if(el('sumRatePct'))  el('sumRatePct').innerText=rate+'%';
+    if(el('sumRateBar'))  { el('sumRateBar').style.width=rate+'%'; el('sumRateBar').style.background=barColor; }
+    if(el('rateRing'))    { el('rateRing').style.strokeDashoffset=String(201*(1-rate/100)); el('rateRing').style.stroke=barColor; }
+    if(el('kpiWorkdays')) el('kpiWorkdays').innerText=`of ${workdays} workday${workdays!==1?'s':''}`;
+    if(el('kpiLatePct'))  el('kpiLatePct').innerText=present>0?`${Math.round(late/present*100)}% of present days`:'–';
+    if(el('sumAvgIn'))    el('sumAvgIn').innerText=inCount>0?`Avg In: ${toTime(Math.round(totalInMins/inCount))}`:'Avg In: --:--';
+    if(el('sumAvgOut'))   el('sumAvgOut').innerText=outCount>0?`Avg Out: ${toTime(Math.round(totalOutMins/outCount))}`:'Avg Out: --:--';
+    const lbl=el('summaryMonthLabel'); if(lbl) lbl.innerText=viewDate.toLocaleString('en-US',{month:'short',year:'numeric'}).toUpperCase();
+  }
+
+  /* ── All-Staff Today ── */
+  async function updateAllStaffToday() {
+    const todayStr=jktYMD();
+    const usersSnap=await db.ref('users').once('value');
+    const allUsers=usersSnap.val()||{};
+    const userList=Object.keys(allUsers).filter(uid=>allUsers[uid].role!=='admin');
+    const attSnap=await db.ref(`attendance/${todayStr}`).once('value');
+    const attData=attSnap.val()||{};
+    const attendedStaff=[];
+    userList.forEach(uid=>{
+      const displayName=allUsers[uid].displayName||uid;
+      const rec=attData[uid];
+      if (rec&&typeof rec==='object'&&rec.attend) {
+        const timeMatch=rec.attend.match(/(\d{1,2}:\d{2})/);
+        const inTime=timeMatch?timeMatch[1]:'--:--';
+        const isLate=rec.attend.includes('LATE');
+        let outTime='--:--';
+        if (rec.leave) { const outMatch=rec.leave.match(/(\d{1,2}:\d{2})/); outTime=outMatch?outMatch[1]:rec.leave; }
+        attendedStaff.push({name:displayName,inTime,outTime,isLate});
+      }
+    });
+    attendedStaff.sort((a,b)=>a.inTime.localeCompare(b.inTime));
+    const rows=attendedStaff.map(s=>`<div class="staff-row">
+      <span class="staff-name">${s.name}</span>
+      <div style="display:flex;gap:4px;align-items:center;">
+        <span class="staff-time ${s.isLate?'late':'present'}">${s.inTime}</span>
+        <span style="font-size:7px;color:var(--t-muted);">→</span>
+        <span class="staff-time" style="color:${s.outTime==='--:--'?'var(--t-muted)':'var(--t-accent)'};background:${s.outTime==='--:--'?'rgba(100,116,139,0.1)':'color-mix(in srgb,var(--t-accent) 14%,transparent)'};border:1px solid ${s.outTime==='--:--'?'rgba(100,116,139,0.15)':'color-mix(in srgb,var(--t-accent) 28%,transparent)'};">${s.outTime}</span>
+      </div>
+    </div>`);
+    const listEl=document.getElementById('allStaffList'),countEl=document.getElementById('allStaffCount');
+    if(listEl) listEl.innerHTML=rows.length>0?rows.join(''):'<div style="font-size:9px;color:var(--t-muted);text-align:center;padding:10px;">No attendance yet</div>';
+    if(countEl) countEl.innerText=`${attendedStaff.length}`;
+  }
+
+  /* ── Edit Popup ── */
+  window.openEditPopup = function(dateStr, currentRec) {
+    if (document.getElementById('editPopup')) return;
+    const clickedDate=new Date(dateStr), today=new Date(todayStr);
+    const isFutureDate=clickedDate>today;
+    let attVal="",leaveVal="",isAttReadOnly=false,isLeaveInfo=false,leaveTypeText="";
+    const leaveCodes=["PEL","ANL","HAL","SIL","SPL","WO"];
+    if (isFutureDate) {
+      const overlay=document.createElement('div'); overlay.id='editPopup'; overlay.className='edit-modal-overlay';
+      overlay.innerHTML=`<div class="edit-modal"><div class="mb-4 text-center"><p class="text-[10px] font-black text-blue-500 uppercase tracking-widest mb-1">📅 Future Date Leave</p><h3 class="text-white font-black text-lg">${dateStr}</h3><p class="text-[9px] text-slate-500 mt-2">You can only set leave type for future dates</p></div><div class="space-y-4"><div><label class="block text-[9px] font-black text-slate-400 uppercase mb-2">Select Leave Type</label><select id="futureLeaveType" class="w-full bg-slate-800 text-white p-3 rounded-xl border border-blue-500/50 outline-none font-black text-sm"><option value="">--- Select Leave Type ---</option><option value="WO">WO — Work Out</option><option value="PEL">PEL — Personal Leave</option><option value="ANL">ANL — Annual Leave</option><option value="HAL">HAL — Half Day Leave</option><option value="SIL">SIL — Sick Leave</option><option value="SPL">SPL — Special Leave</option></select></div><div class="grid grid-cols-3 gap-2 mt-6"><button onclick="document.getElementById('editPopup').remove()" class="bg-slate-800 text-slate-400 py-4 rounded-xl text-xs font-black uppercase tracking-widest transition active:scale-95">Cancel</button><button onclick="deleteFutureLeave('${dateStr}')" class="bg-rose-600 text-white py-4 rounded-xl text-xs font-black uppercase tracking-widest transition active:scale-95 shadow-lg shadow-rose-500/20">Delete</button><button onclick="saveFutureLeave('${dateStr}')" class="bg-blue-600 text-white py-4 rounded-xl text-xs font-black uppercase tracking-widest transition active:scale-95 shadow-lg shadow-blue-500/20">Save</button></div></div></div>`;
+      document.body.appendChild(overlay); return;
+    }
+    if (currentRec) {
+      if (typeof currentRec==='string') { if(leaveCodes.includes(currentRec)){isLeaveInfo=true;leaveTypeText=currentRec;} attVal=currentRec; isAttReadOnly=true; }
+      else {
+        if (currentRec.attend) {
+          const tm=currentRec.attend.match(/(\d{1,2}:\d{2})/);
+          if (tm) { const[h,mn]=tm[1].split(':'); attVal=`${h.padStart(2,'0')}:${mn}`; }
+          else { if(leaveCodes.includes(currentRec.attend)){isLeaveInfo=true;leaveTypeText=currentRec.attend;} attVal=currentRec.attend; }
+          isAttReadOnly=true;
+        }
+        if (currentRec.leave) { const lm=currentRec.leave.match(/(\d{1,2}:\d{2})/); if(lm){const[h,mn]=lm[1].split(':');leaveVal=`${h.padStart(2,'0')}:${mn}`;}else leaveVal=currentRec.leave; }
+      }
+    }
+    const overlay=document.createElement('div'); overlay.id='editPopup'; overlay.className='edit-modal-overlay';
+    let footerButtons=isLeaveInfo?
+      `<button onclick="document.getElementById('editPopup').remove()" class="w-full bg-slate-700 text-white py-4 rounded-xl text-xs font-black uppercase tracking-widest transition active:scale-95">Close (Read Only)</button>`
+      :`<button onclick="document.getElementById('editPopup').remove()" class="bg-slate-800 text-slate-400 py-4 rounded-xl text-xs font-black uppercase tracking-widest transition active:scale-95">Cancel</button><button onclick="saveEditRecord('${dateStr}',${isAttReadOnly})" class="bg-blue-600 text-white py-4 rounded-xl text-xs font-black uppercase tracking-widest transition active:scale-95 shadow-lg shadow-blue-500/20">Save Change</button>`;
+    overlay.innerHTML=`<div class="edit-modal"><div class="mb-4 text-center"><p class="text-[10px] font-black ${isLeaveInfo?'text-amber-500':(isAttReadOnly?'text-rose-500':'text-emerald-500')} uppercase tracking-widest mb-1">${isLeaveInfo?'📅 Leave Information':(isAttReadOnly?'⚠️ Attendance Locked':'✍️ Attendance Missing')}</p><h3 class="text-white font-black text-lg">${dateStr}</h3></div><div class="space-y-4"><div><label class="block text-[9px] font-black text-slate-500 uppercase mb-1">Attendance / Status</label>${isLeaveInfo?`<div class="w-full bg-slate-800 text-amber-500 p-3 rounded-xl border border-amber-500/30 font-black text-xl text-center">${leaveTypeText}</div>`:`<input type="time" id="editAttTime" value="${attVal}" ${isAttReadOnly?'readonly':''} class="w-full ${isAttReadOnly?'bg-slate-800 text-slate-400 border-slate-700':'bg-slate-800 text-white border-emerald-500/50'} p-3 rounded-xl border outline-none font-black text-xl">`}</div>${!isLeaveInfo?`<div><label class="block text-[9px] font-black text-blue-500 uppercase mb-1">Leave Time</label><div class="flex gap-2"><input type="time" id="editLeaveTime" value="${leaveVal}" class="flex-1 bg-slate-800 text-white p-3 rounded-xl border border-blue-500/50 outline-none font-black text-xl"><button onclick="deleteLeaveTime('${dateStr}')" class="bg-rose-600/20 hover:bg-rose-600 text-rose-500 hover:text-white px-4 rounded-xl border border-rose-600/30 transition-all active:scale-95" title="Delete">🗑️</button></div></div>`:'<p class="text-[10px] text-slate-500 text-center italic">This record is a registered leave and cannot be modified.</p>'}<div class="${isLeaveInfo?'':'grid grid-cols-2'} gap-3 mt-6">${footerButtons}</div></div></div>`;
+    document.body.appendChild(overlay);
+  };
+
+  window.saveFutureLeave = function(dateStr) {
+    const leaveType=document.getElementById('futureLeaveType').value;
+    if (!leaveType) { alert("Please select a leave type."); return; }
+    db.ref(`attendance/${dateStr}/${user}`).once('value', snapshot => {
+      if (snapshot.val()===leaveType) { alert("You have already applied for the same leave type!"); return; }
+      if (confirm(`Set ${leaveType} for ${dateStr}?`)) {
+        db.ref(`attendance/${dateStr}/${user}`).set(leaveType)
+        .then(()=>{ alert("Future leave has been saved successfully."); document.getElementById('editPopup').remove(); if(typeof renderCalendar==='function') renderCalendar(); })
+        .catch(e=>{ console.error(e); alert("Failed to save: "+e.message); });
+      }
+    });
+  };
+
+  window.deleteFutureLeave = function(dateStr) {
+    if (!confirm(`Delete leave record for ${dateStr}?`)) return;
+    db.ref(`attendance/${dateStr}/${user}`).remove()
+    .then(()=>{ alert("Leave record has been deleted successfully."); document.getElementById('editPopup').remove(); if(typeof renderCalendar==='function') renderCalendar(); })
+    .catch(e=>{ console.error(e); alert("Failed to delete: "+e.message); });
+  };
+
+  window.deleteLeaveTime = function(dateStr) {
+    if (!confirm(`${dateStr}의 Leave Time 기록을 삭제하시겠습니까?`)) return;
+    db.ref(`attendance/${dateStr}/${user}/leave`).remove()
+    .then(()=>{ alert("Leave time has been deleted."); const p=document.getElementById('editPopup'); if(p) p.remove(); if(typeof renderCalendar==='function') renderCalendar(); })
+    .catch(e=>{ console.error(e); alert("Failed to delete record."); });
+  };
+
+  window.saveEditRecord = function(dateStr, isAttReadOnly) {
+    const newAtt=document.getElementById('editAttTime').value;
+    const newLeave=document.getElementById('editLeaveTime').value;
+    const updateData={};
+    if (!isAttReadOnly&&newAtt) {
+      if (typeof standardTime==='undefined') { alert("Standard time loading..."); return; }
+      const[iH,iM]=newAtt.split(':').map(Number),[sH,sM]=standardTime.split(':').map(Number);
+      updateData.attend=(iH*60+iM<=sH*60+sM)?`ATT(${newAtt})`:`LATE(${newAtt})`;
+    }
+    if (newLeave) updateData.leave=newLeave;
+    if (Object.keys(updateData).length===0) { alert("No changes to save."); return; }
+    if (confirm(`Save changes for ${dateStr}?`)) {
+      firebase.database().ref('attendance/'+dateStr+'/'+user).update(updateData)
+      .then(()=>{ alert("Record updated successfully."); document.getElementById('editPopup').remove(); if(typeof renderCalendar==='function') renderCalendar(); })
+      .catch(e=>alert("Error: "+e.message));
+    }
+  };
+
+/* ── 16시 이전 3D 출석 체크 확인 팝업 ── */
+  function autoCheckInPrompt() {
+    if (!user) return;
+
+    const now = getJakartaDate();
+    const currentHour = now.getHours();
+
+    // 16시 이전인 경우에만 동작 (원하시는 시각 기준)
+    if (currentHour < 12) {
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, '0');
+      const d = String(now.getDate()).padStart(2, '0');
+      const todayKey = `${y}-${m}-${d}`;
+
+      // DB에서 오늘 출석(attend) 여부 조회
+      db.ref(`attendance/${todayKey}/${user}/attend`).once('value', snap => {
+        // 출석 기록이 존재하지 않는 경우에만 3D 팝업 띄우기
+        if (!snap.val()) {
+          setTimeout(show3DCheckInModal, 500);
+        }
+      });
+    }
+  }
+
+  // 3D 팝업 생성 및 표시 함수
+  function show3DCheckInModal() {
+    if (document.getElementById('autoCheckInModal')) return;
+
+    const overlay = document.createElement('div');
+    overlay.id = 'autoCheckInModal';
+    overlay.className = 'checkin-modal-overlay';
+
+    overlay.innerHTML = `
+      <div class="checkin-modal-card">
+        <div class="checkin-icon-box">☀️</div>
+        <h3 class="checkin-modal-title">Have a nice day!</h3>
+        <p class="checkin-modal-msg">
+          Have a great day today and please <b>CHECK IN</b> for attendance.
+        </p>
+        <div class="checkin-modal-btns">
+          <button class="checkin-btn-cancel" onclick="closeCheckInModal()">Cancel</button>
+          <button class="checkin-btn-confirm" onclick="confirmCheckInAction()">Check In Now</button>
+        </div>
+      </div>
+    `;
+
+    document.body.appendChild(overlay);
+  }
+
+  // [Cancel] 클릭 시
+  window.closeCheckInModal = function() {
+    const modal = document.getElementById('autoCheckInModal');
+    if (modal) modal.remove();
+  };
+
+  // [Check In Now] 클릭 시
+  window.confirmCheckInAction = function() {
+    closeCheckInModal();
+    if (typeof handleAttendance === 'function') {
+      handleAttendance('attend');
+    }
+  };
+
+  // 페이지 로딩 후 1초 뒤 자동 실행
+  setTimeout(autoCheckInPrompt, 1000);
+
+
+  /* ── Missing Records ── */
+  async function checkMissingRecords() {
+    if (!user) return;
+    try {
+      const uSnap=await db.ref(`users/${user}/WarnFlag`).once('value');
+      if (uSnap.val()==="off") return;
+      const ts=jktYMD();
+      if (localStorage.getItem('hideReportPopup')===ts) return;
+      const attSnap=await db.ref('attendance').once('value');
+      const attData=attSnap.val()||{};
+      const missing=[]; const today=getJakartaDate();
+      for (let i=1;i<=6;i++) {
+        const cd=new Date(today); cd.setDate(today.getDate()-i);
+        const dw=cd.getDay(); if(dw===0||dw===6) continue;
+        const cy=cd.getFullYear(),cm=String(cd.getMonth()+1).padStart(2,'0'),cdd=String(cd.getDate()).padStart(2,'0');
+        const dStr=`${cy}-${cm}-${cdd}`;
+        const attStatus=(attData[dStr]&&attData[dStr][user])?attData[dStr][user]:null;
+        const leaveCodes=["ANL","PEL","HAL","SIL","SPL"];
+        if (leaveCodes.includes(attStatus)) continue;
+        const snap=await db.ref(`reports/${dStr}/${user}`).once('value');
+        if (!snap.exists()) missing.push({date:`${dStr} (${cd.toLocaleDateString('en-US',{weekday:'short'})})`,status:"Work Report"});
+      }
+      if (missing.length>0) showMissingPopup(missing);
+    } catch(e) { console.error(e); }
+  }
+
+  function showMissingPopup(missingInfo) {
+    if (document.getElementById('missingPopup')) return;
+    const overlay=document.createElement('div'); overlay.id='missingPopup'; overlay.className='missing-modal-overlay';
+    let listHtml=missingInfo.map(i=>`<div class="bg-slate-800/50 p-3 rounded-xl border border-slate-700/50 mb-2 flex justify-between items-center"><div class="text-left"><p class="text-[10px] font-black text-slate-500 uppercase tracking-tighter">${i.date}</p><p class="text-rose-400 font-mono text-xs font-black uppercase">Missing: <span class="text-white">${i.status}</span></p></div><div class="w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse"></div></div>`).join('');
+    overlay.innerHTML=`<div class="missing-modal text-center"><div class="w-16 h-16 bg-rose-500/10 rounded-full flex items-center justify-center mx-auto mb-4 border border-rose-500/20"><span class="text-2xl">✍️</span></div><h3 class="text-xl font-black text-white mb-2 uppercase tracking-tight italic">Missing Report</h3><p class="text-slate-400 text-[10px] mb-2 font-bold leading-tight uppercase">Daily Work Report is not submitted:</p><div class="flex items-center gap-2 mb-6"><span class="bg-rose-500 text-white text-[9px] px-2 py-0.5 rounded font-black animate-blink shrink-0">REQUIRED</span><span class="text-[10px] text-slate-500 font-bold tracking-tight flex-grow text-left">Please complete your work reports for the dates below</span></div><div class="max-h-[200px] overflow-y-auto no-scrollbar mb-6 px-1">${listHtml}</div><div class="space-y-3"><button onclick="document.getElementById('missingPopup').remove()" class="w-full bg-rose-600 hover:bg-rose-500 text-white font-black py-4 rounded-2xl transition-all active:scale-95 shadow-xl shadow-rose-900/20 uppercase tracking-widest text-xs">I will write it now</button><button onclick="hidePopupToday()" class="w-full text-slate-500 hover:text-slate-300 text-[10px] font-bold uppercase tracking-widest transition-colors">Don't show this again today</button></div></div>`;
+    document.body.appendChild(overlay);
+  }
+
+  window.hidePopupToday = function() {
+    localStorage.setItem('hideReportPopup', jktYMD());
+    const p=document.getElementById('missingPopup'); if(p) p.remove();
+  };
+
+  document.addEventListener('DOMContentLoaded', ()=>{
+    setTimeout(()=>{ if(typeof showFortune==='function') showFortune(); checkMissingRecords(); }, 800);
+  });
+
+  renderCalendar();
+
+  /* ── Page Cleanup ── */
+  const prevCleanup2 = window._leavePageCleanup;
+  window._leavePageCleanup = function() {
+    clearInterval(liveTimeTimer);
+    clearInterval(lateWarnTimer);
+    db.ref(`attendance/${todayStr}`).off();
+    db.ref('attendance').off();
+    db.ref('settings/config').off();
+    db.ref('settings/config/stdAttendance').off();
+    if (leaveStatusRef) { leaveStatusRef.off(); leaveStatusRef=null; }
+    if (typeof prevCleanup2 === 'function') prevCleanup2();
+  };
+
+})();
+
+/* Safety stub */
+window.setKpi = window.setKpi || function(...args) {
+  console.log("setKpi stub called", args);
+};
+</script>
+
+<script>
+/* ══════════════════════════════════════════════════════════
+   v3 SUMMARY WIDGETS — read-only views over the other tabs
+   (attendance · reports · leaves · shared_schedules · users)
+   Attendance arrives through the existing calendar listener
+   (window._dashOnAttendance) so no second full download.
+   Everything else is one small .once() or one scoped .on().
+══════════════════════════════════════════════════════════ */
+(function () {
+  const user = sessionStorage.getItem('loggedInUser');
+  if (typeof firebase === 'undefined' || !document.getElementById('smDashboardWrap')) return;
+  const db = firebase.database();
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const pad = n => String(n).padStart(2, '0');
+  const ymd = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+  const now = () => getJakartaDate();
+  const toMin = s => { const m = String(s || '').match(/(\d{1,2}):(\d{2})/); return m ? (+m[1]) * 60 + (+m[2]) : null; };
+  const hm = mins => `${pad(Math.floor(mins / 60))}:${pad(mins % 60)}`;
+  const LEAVE = ['PEL','ANL','HAL','SIL','SPL','WO','EVL','OFF'];
+  const isLeave = rec => typeof rec === 'string' ? LEAVE.includes(rec) : !!(rec && LEAVE.includes(rec.attend));
+  const leaveCode = rec => typeof rec === 'string' ? rec : (rec && rec.attend) || '';
+  const DOW = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+  const MON = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+
+  let cfg = { stdAttendance: '08:00', autoLeave: '18:00' };
+  let users = {};
+  let lastAtt = {};
+  let reportsDone = false;
+  const timers = [];
+  let leavesRef = null;
+
+  /* ── hero: greeting · clock ── */
+  function tickClock() {
+    const el = $('heroClock'); if (!el) return;
+    const n = now();
+    el.textContent = `${pad(n.getHours())}:${pad(n.getMinutes())}:${pad(n.getSeconds())}`;
+    const h = n.getHours();
+    const g = $('heroGreeting');
+    if (g) g.textContent = h < 11 ? 'Selamat pagi · Good morning' : h < 15 ? 'Selamat siang · Good afternoon' : h < 18 ? 'Selamat sore · Good afternoon' : 'Selamat malam · Good evening';
+  }
+  timers.push(setInterval(tickClock, 1000)); tickClock();
+
+  /* ── today status pill + worked time ── */
+  function renderToday() {
+    const pill = $('todayStatusPill'), worked = $('kpiWorked');
+    if (!pill) return;
+    const rec = (lastAtt[ymd(now())] || {})[user];
+    let cls = 'none', txt = '● Not checked in yet', w = 'Not checked in';
+    if (isLeave(rec)) { cls = 'leave'; txt = `✈ On leave today · ${leaveCode(rec)}`; w = 'Leave day'; }
+    else if (rec && typeof rec === 'object' && rec.attend) {
+      const inM = toMin(rec.attend), outM = toMin(rec.leave);
+      const late = String(rec.attend).includes('LATE');
+      if (outM != null && inM != null) {
+        const d = Math.max(0, outM - inM);
+        cls = 'done'; txt = `✔ Checked out ${hm(outM)} · ${Math.floor(d/60)}h ${pad(d%60)}m`; w = `Worked ${Math.floor(d/60)}h ${pad(d%60)}m`;
+      } else if (inM != null) {
+        const n = now(), d = Math.max(0, n.getHours()*60 + n.getMinutes() - inM);
+        cls = late ? 'late' : 'working';
+        txt = `${late ? '⚠ Late · ' : '● '}Working since ${hm(inM)}`; w = `Working ${Math.floor(d/60)}h ${pad(d%60)}m`;
+      }
+    }
+    pill.className = `status-pill ${cls}`; pill.textContent = txt;
+    if (worked) worked.textContent = w;
+  }
+  timers.push(setInterval(renderToday, 30000));
+
+  /* ── team pulse + on-leave chips ── */
+  function renderTeam() {
+    const day = lastAtt[ymd(now())] || {};
+    let inC = 0, lateC = 0; const onLeave = [];
+    Object.keys(users).filter(u => users[u] && users[u].role !== 'admin').forEach(u => {
+      const r = day[u];
+      if (isLeave(r)) onLeave.push({ name: users[u].displayName || u, code: leaveCode(r) });
+      else if (r && typeof r === 'object' && r.attend) { inC++; if (String(r.attend).includes('LATE')) lateC++; }
+    });
+    if ($('tpIn')) $('tpIn').textContent = inC;
+    if ($('tpLate')) $('tpLate').textContent = lateC;
+    if ($('tpLeave')) $('tpLeave').textContent = onLeave.length;
+    const box = $('leaveTodayList');
+    if (box) box.innerHTML = onLeave.map(p => `<span class="leave-chip">✈ ${esc(p.name)} · ${esc(p.code)}</span>`).join('');
+  }
+
+  /* ── my last 10 workdays check-in chart ── */
+  function renderPunct() {
+    const box = $('pcChart'); if (!box) return;
+    const days = []; const d = now();
+    while (days.length < 10) { if (d.getDay() !== 0 && d.getDay() !== 6) days.unshift(new Date(d)); d.setDate(d.getDate() - 1); }
+    const std = toMin(cfg.stdAttendance) ?? 480;
+    const lo = Math.min(std - 90, 6 * 60), hi = std + 120;
+    const pos = m => Math.max(.06, Math.min(1, (m - lo) / (hi - lo)));
+    let sum = 0, cnt = 0, onTime = 0, streak = 0, streakOpen = true;
+    const cols = days.map((dt, i) => {
+      const key = ymd(dt), rec = (lastAtt[key] || {})[user];
+      let cls = 'miss', h = .06, tip = `${key} · no record`;
+      if (isLeave(rec)) { cls = 'leave'; h = .3; tip = `${key} · ${leaveCode(rec)}`; }
+      else if (rec && typeof rec === 'object' && rec.attend) {
+        const m = toMin(rec.attend);
+        if (m != null) {
+          const late = String(rec.attend).includes('LATE');
+          cls = late ? 'late' : ''; h = pos(m); tip = `${key} · in ${hm(m)}`;
+          sum += m; cnt++; if (!late) onTime++;
+        }
+      }
+      return { cls, h, tip, lbl: dt.getDate(), key, rec };
+    });
+    for (let i = cols.length - 1; i >= 0; i--) {
+      const c = cols[i];
+      if (c.key === ymd(now()) && c.cls === 'miss') continue; // today not yet in
+      if (c.cls === '' && streakOpen) streak++; else if (c.cls !== 'leave') streakOpen = false;
+    }
+    box.innerHTML = `<div class="pc-std"><span>STD ${esc(cfg.stdAttendance)}</span></div>` +
+      cols.map(c => `<div class="pc-col" title="${esc(c.tip)}"><div class="pc-track"><div class="pc-bar ${c.cls}" style="height:${(c.h * 100).toFixed(0)}%"></div></div><div class="pc-lbl">${c.lbl}</div></div>`).join('');
+    const stdLine = box.querySelector('.pc-std');
+    const tr = box.querySelector('.pc-track');
+    if (stdLine && tr) stdLine.style.top = `${tr.offsetTop + (1 - pos(std)) * tr.clientHeight}px`;
+    if ($('pcAvg')) $('pcAvg').textContent = cnt ? `Avg in ${hm(Math.round(sum / cnt))}` : 'Avg in --:--';
+    if ($('pcOnTime')) $('pcOnTime').textContent = cnt ? `On-time ${Math.round(onTime / cnt * 100)}%` : 'On-time --%';
+    if ($('pcStreak')) $('pcStreak').textContent = streak ? `🔥 ${streak}-day on-time streak` : 'Lower bar = earlier';
+  }
+
+  /* ── work report: this week + today ── */
+  async function renderReports() {
+    const wrap = $('wrWeek'); if (!wrap || !user) return;
+    const days = []; const d = now();
+    while (days.length < 5) { if (d.getDay() !== 0 && d.getDay() !== 6) days.unshift(new Date(d)); d.setDate(d.getDate() - 1); }
+    const today = ymd(now());
+    const snaps = await Promise.all(days.map(dt => db.ref(`reports/${ymd(dt)}/${user}`).once('value').then(s => s.val()).catch(() => null)));
+    if (!$('wrWeek')) return;
+    let missing = 0;
+    wrap.innerHTML = days.map((dt, i) => {
+      const key = ymd(dt), rep = snaps[i], rec = (lastAtt[key] || {})[user];
+      let cls = 'miss', ico = '✕';
+      if (rep) { cls = 'ok'; ico = '✓'; }
+      else if (isLeave(rec)) { cls = 'lv'; ico = '✈'; }
+      else if (key === today) { cls = ''; ico = '…'; }
+      else missing++;
+      return `<div class="wd ${cls} ${key === today ? 'today' : ''}" title="${key}"><b>${ico}</b><span>${DOW[dt.getDay()]} ${dt.getDate()}</span></div>`;
+    }).join('');
+    const ti = days.findIndex(dt => ymd(dt) === today);
+    const tRep = ti >= 0 ? snaps[ti] : null;
+    const badge = $('wrTodayBadge'), text = $('wrTodayText');
+    if (ti < 0) {
+      badge.className = 'badge b'; badge.textContent = 'Weekend';
+      text.textContent = missing ? `${missing} day(s) missing this week.` : 'All reports for this week are in. 👍';
+      return;
+    }
+    if (tRep) {
+      const st = tRep.status || 'In Progress';
+      badge.className = `badge ${st === 'Completed' ? 'g' : st === 'Pending' ? 'a' : 'b'}`;
+      badge.textContent = `${st}${tRep.time ? ' · ' + tRep.time : ''}`;
+      text.textContent = (tRep.todo || tRep.summary || '').trim() || '(empty)';
+    } else {
+      badge.className = 'badge r'; badge.textContent = 'Not written';
+      text.textContent = missing ? `Today's report is not submitted yet. ${missing} earlier day(s) this week are also missing.` : "Today's report is not submitted yet.";
+    }
+    if (tRep && missing) text.textContent += `\n⚠ ${missing} day(s) missing this week`;
+  }
+
+  /* ── vacation summary (own scoped listener) ── */
+  function listenLeaves() {
+    if (!user) return;
+    const yr = String(now().getFullYear()), today = ymd(now());
+    if ($('vacYear')) $('vacYear').textContent = yr;
+    leavesRef = db.ref(`leaves/${user}`);
+    leavesRef.on('value', snap => {
+      if (!$('vacUsed')) { leavesRef.off(); return; }
+      const all = [];
+      Object.entries(snap.val() || {}).forEach(([y, items]) => {
+        if (items && typeof items === 'object') Object.values(items).forEach(it => it && all.push(it));
+      });
+      const thisY = all.filter(i => String(i.startDate || '').startsWith(yr));
+      const appr = thisY.filter(i => i.status === 'Approved');
+      const days = i => +i.totalWeekdays || 1;
+      $('vacUsed').textContent = appr.reduce((a, i) => a + days(i), 0);
+      $('vacPending').textContent = thisY.filter(i => i.status === 'Pending').length;
+      $('vacRejected').textContent = thisY.filter(i => i.status === 'Rejected').length;
+      const COL = { ANL:'#3b82f6', SIL:'#f43f5e', PEL:'#a855f7', HAL:'#06b6d4', SPL:'#f59e0b', WO:'#10b981' };
+      const byType = {}; appr.forEach(i => { const t = i.type || 'ETC'; byType[t] = (byType[t] || 0) + days(i); });
+      const tot = Object.values(byType).reduce((a, b) => a + b, 0);
+      $('vacTypeBar').innerHTML = tot ? Object.entries(byType).map(([t, v]) => `<i style="width:${v / tot * 100}%;background:${COL[t] || '#64748b'}" title="${esc(t)} ${v}d"></i>`).join('') : '';
+      $('vacTypeLegend').innerHTML = tot ? Object.entries(byType).map(([t, v]) => `<span style="--lc:${COL[t] || '#64748b'}">${esc(t)} ${v}d</span>`).join('') : '<span style="--lc:var(--t-dim)">No approved leave yet</span>';
+      const next = all.filter(i => i.status !== 'Rejected' && String(i.endDate || i.startDate || '') >= today)
+                      .sort((a, b) => String(a.startDate).localeCompare(String(b.startDate)))[0];
+      $('vacNext').innerHTML = next
+        ? `Next: <b>${esc(next.type)}</b> · ${esc(next.startDate)}${next.endDate && next.endDate !== next.startDate ? ' → ' + esc(next.endDate) : ''} <span class="badge ${next.status === 'Approved' ? 'g' : 'a'}" style="margin-left:4px">${esc(next.status)}</span>`
+        : 'No upcoming leave';
+    });
+  }
+
+  /* ── upcoming shared schedule ── */
+  async function renderEvents() {
+    const box = $('evList'); if (!box) return;
+    const snap = await db.ref('shared_schedules').once('value').catch(() => null);
+    if (!$('evList')) return;
+    const today = ymd(now());
+    const COL = { default:'#3b82f6', vacation:'#10b981', urgent:'#f43f5e', meeting:'#f59e0b' };
+    const evs = Object.values((snap && snap.val()) || {}).filter(e => e && e.start)
+      .filter(e => String(e.end || e.start).slice(0, 10) >= today)
+      .sort((a, b) => String(a.start).localeCompare(String(b.start))).slice(0, 5);
+    if (!evs.length) { box.innerHTML = '<div class="empty">No upcoming schedule</div>'; return; }
+    box.innerHTML = evs.map(e => {
+      const ds = String(e.start).slice(0, 10), [y, m, d] = ds.split('-').map(Number);
+      const isToday = ds <= today;
+      const time = e.allDay || !String(e.start).includes('T') ? 'All day' : String(e.start).slice(11, 16);
+      const who = e.author ? ((users[e.author] && users[e.author].displayName) || e.author) : '';
+      return `<div class="ev" style="--ec:${COL[e.category] || COL.default}">
+        <div class="ev-date"><b>${isToday ? '●' : d}</b><span>${isToday ? 'TODAY' : MON[(m || 1) - 1]}</span></div>
+        <div class="ev-main"><div class="ev-title">${esc(e.title)}</div><div class="ev-meta">${esc(time)}${who ? ' · ' + esc(who) : ''}</div></div>
+      </div>`;
+    }).join('');
+  }
+
+  /* ── attendance hook (called by the calendar listener) ── */
+  window._dashOnAttendance = function (data) {
+    lastAtt = data || {};
+    renderToday(); renderTeam(); renderPunct();
+    if (!reportsDone) { reportsDone = true; renderReports(); }
+  };
+
+  /* ── boot ── */
+  if (window._dashLastAtt) window._dashOnAttendance(window._dashLastAtt);
+  db.ref('settings/config').once('value').then(s => {
+    const v = s.val() || {}; cfg = { ...cfg, ...v };
+    if ($('kpiOutFoot')) $('kpiOutFoot').textContent = `Auto out ${cfg.autoLeave || '18:00'}`;
+    renderPunct();
+  });
+  db.ref('users').once('value').then(s => {
+    users = s.val() || {};
+    const me = users[user] || {};
+    const name = me.displayName || user || '?';
+    if ($('heroAvatar')) $('heroAvatar').textContent = String(name).trim().charAt(0).toUpperCase() || '?';
+    renderTeam(); renderEvents();
+  });
+  listenLeaves();
+
+  const prev = window._leavePageCleanup;
+  window._leavePageCleanup = function () {
+    timers.forEach(clearInterval);
+    if (leavesRef) { leavesRef.off(); leavesRef = null; }
+    window._dashOnAttendance = null;
+    window._dashLastAtt = null;
+    if (typeof prev === 'function') prev();
+  };
+})();
+</script>
