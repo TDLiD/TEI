@@ -1,5 +1,7 @@
 /* =====================================================================
-   ev-flip.js — EV 주요 뉴스 플립 배너 (2줄 · 2건씩 넘김)  v1.0 (2026-12-23)
+   ev-flip.js — EV 주요 뉴스 플립 배너 (2줄 · 2건씩 넘김)  v1.1 (2026-12-23)
+   - v1.1: 브라우저 최상단 고정 바(반응형), 뉴스별 PUBLISHED 날짜 우측 표시,
+           바 높이를 --evf-h 로 공개 → 각 페이지가 그만큼 내용을 내림 (html.evf-on)
    사용: 페이지에 <div id="evFlip"></div> 를 두고 (선택: data-wide 넓게, data-more 전체보기 링크, data-target staff.html 탭) <script src="ev-flip.js" defer></script>
    - 데이터: data/evnews.json (GitHub Actions/scripts/build_evnews.py 가 30분마다 갱신)
             → 실패 시 EV-News 탭이 저장한 브라우저 캐시(tei-evnews-v1) 사용
@@ -38,6 +40,14 @@
     if (s < 86400) return Math.floor(s / 3600) + 'h';
     return Math.floor(s / 86400) + 'd';
   }
+  var DF = (function () { try { return new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }); } catch (e) { return null; } })();
+  function pubParts(ms) {
+    var o = {};
+    if (DF) DF.formatToParts(new Date(ms)).forEach(function (p) { o[p.type] = p.value; });
+    else { var d = new Date(ms + 7 * 3600e3), z = function (n) { return (n < 10 ? '0' : '') + n; }; o = { year: d.getUTCFullYear(), month: z(d.getUTCMonth() + 1), day: z(d.getUTCDate()), hour: z(d.getUTCHours()), minute: z(d.getUTCMinutes()) }; }
+    if (o.hour === '24') o.hour = '00';
+    return o;
+  }
   function score(it) {
     var t = it.title, base = W.ev;
     var sc = RE.scoot.test(t), mo = RE.moto.test(t), su = RE.subs.test(t), gv = RE.gov.test(t), ch = RE.chg.test(t);
@@ -60,8 +70,8 @@
   function injectCss() {
     if (document.getElementById('evf-css')) return;
     var css =
-'.evf{--evf-acc:var(--accent,var(--day-accent,#60a5fa));position:relative;z-index:30;width:100%;max-width:760px;margin:0 auto 14px;font-family:Inter,"Pretendard Variable","Pretendard","Noto Sans KR",system-ui,sans-serif;color:#e5e7eb;text-align:left}' +
-'.evf-box{display:flex;align-items:stretch;border-radius:14px;border:1px solid rgba(148,163,184,.22);background:rgba(8,12,24,.72);backdrop-filter:blur(14px) saturate(1.3);-webkit-backdrop-filter:blur(14px) saturate(1.3);box-shadow:0 12px 32px -16px rgba(0,0,0,.8);overflow:visible}' +
+'.evf{--evf-acc:var(--accent,var(--day-accent,#60a5fa));position:fixed;top:0;left:0;right:0;z-index:9000;width:auto !important;max-width:none !important;margin:0;font-family:Inter,"Pretendard Variable","Pretendard","Noto Sans KR",system-ui,sans-serif;color:#e5e7eb;text-align:left;background:rgba(5,7,15,.86);backdrop-filter:blur(14px) saturate(1.3);-webkit-backdrop-filter:blur(14px) saturate(1.3);border-bottom:1px solid rgba(148,163,184,.2);box-shadow:0 8px 24px -14px rgba(0,0,0,.9);padding-top:env(safe-area-inset-top,0px)}' +
+'.evf-box{display:flex;align-items:stretch;max-width:1200px;margin:0 auto;overflow:visible}' +
 '.evf-tag{flex:none;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:4px;padding:0 12px;border-right:1px solid rgba(148,163,184,.18);font:700 10.5px/1 Inter,sans-serif;letter-spacing:.12em;color:#cbd5e1;text-decoration:none;min-width:74px}' +
 '.evf-tag b{color:var(--evf-acc);font-size:11px;letter-spacing:.14em}' +
 '.evf-tag span{font-weight:500;letter-spacing:.04em;color:#94a3b8;font-variant-numeric:tabular-nums}' +
@@ -74,7 +84,11 @@
 '.evf-dot{flex:none;width:6px;height:6px;border-radius:50%;background:#475569}.evf-dot.hot{background:#f5b942}' +
 '.evf-a{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px;font-weight:600;color:#f1f5f9;text-decoration:none;line-height:28px}' +
 '.evf-a:hover,.evf-a:focus-visible{color:#bae6fd;text-decoration:underline;outline:none}' +
-'.evf-m{flex:none;font-size:11.5px;color:#94a3b8;white-space:nowrap;font-variant-numeric:tabular-nums}' +
+'.evf-m{flex:none;display:flex;align-items:center;gap:10px;font-size:11.5px;color:#94a3b8;white-space:nowrap;font-variant-numeric:tabular-nums}' +
+'.evf-o{max-width:150px;overflow:hidden;text-overflow:ellipsis}' +
+'.evf-d{display:inline-flex;align-items:center;gap:6px;padding:3px 7px;border-radius:6px;border:1px solid rgba(148,163,184,.22);background:rgba(255,255,255,.03);color:#cbd5e1;font-family:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;font-size:11px}' +
+'.evf-d b{font:700 9.5px/1 Inter,sans-serif;letter-spacing:.1em;color:var(--evf-acc)}' +
+'.evf-d .y,.evf-d .tz{color:#94a3b8}' +
 '.evf-tip{position:absolute;left:14px;top:calc(100% + 4px);z-index:50;max-width:min(560px,90vw);padding:8px 12px;border-radius:10px;background:#0f172a;border:1px solid rgba(148,163,184,.3);box-shadow:0 14px 30px -12px rgba(0,0,0,.9);font:500 13.5px/1.5 "Noto Sans KR","Pretendard",sans-serif;color:#f8fafc;white-space:normal;opacity:0;transform:translateY(-4px);pointer-events:none;transition:opacity .15s,transform .15s}' +
 '.evf-tip::before{content:"한국어";display:block;font:700 10px/1 Inter,sans-serif;letter-spacing:.12em;color:var(--evf-acc);margin-bottom:4px}' +
 '.evf-item:hover .evf-tip,.evf-a:focus-visible + .evf-m + .evf-tip{opacity:1;transform:none}' +
@@ -86,7 +100,9 @@
 '.evf.show-ko .evf-ko{display:block;flex-basis:100%;padding-left:14px;font:500 12.5px/18px "Noto Sans KR","Pretendard",sans-serif;color:#cbd5e1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
 '.evf.show-ko .evf-a{line-height:22px}' +
 '.evf-empty{padding:0 12px;font-size:13px;color:#94a3b8;display:flex;align-items:center;height:100%}' +
-'@media (max-width:640px){.evf{margin-bottom:10px}.evf-tag{min-width:58px;padding:0 8px;font-size:9.5px}.evf-a{font-size:13px}.evf-m{display:none}.evf-stage{height:60px}.evf-tools{padding:0 6px}}' +
+'@media (max-width:900px){.evf-o{display:none}.evf-d .tz{display:none}}' +
+'@media (max-width:640px){.evf-tag{min-width:56px;padding:0 6px;font-size:9.5px}.evf-a{font-size:13px}.evf-stage{height:60px}.evf-tools{padding:0 6px}.evf-page{padding:4px 8px}.evf-d{padding:2px 5px;font-size:10.5px}.evf-d b,.evf-d .y{display:none}}' +
+'@media (max-width:400px){.evf-d .t{display:none}}' +
 '@media (hover:none){.evf-tip{display:none}}' +
 '@media (hover:hover){.evf-ko-btn{display:none}}' +
 '@media print{.evf{display:none}}';
@@ -120,7 +136,13 @@
     var more = host.getAttribute('data-more') || '';
     var target = host.getAttribute('data-target') || '';
     host.classList.add('evf'); if (reduce) host.classList.add('rm');
-    if (host.hasAttribute('data-wide')) { host.style.width = 'min(760px, calc(100vw - 24px))'; host.style.maxWidth = 'none'; host.style.flex = 'none'; }
+    // 항상 브라우저 최상단: body 의 첫 요소로 옮기고 고정, 바 높이를 --evf-h 로 알려 페이지가 내용을 내리게 함
+    if (host.parentNode !== document.body) document.body.insertBefore(host, document.body.firstChild);
+    var rootEl = document.documentElement;
+    rootEl.classList.add('evf-on');
+    function setH() { rootEl.style.setProperty('--evf-h', Math.ceil(host.getBoundingClientRect().height) + 'px'); }
+    setH();
+    if (window.ResizeObserver) new ResizeObserver(setH).observe(host); else window.addEventListener('resize', setH);
     host.setAttribute('role', 'region'); host.setAttribute('aria-label', 'EV news headlines');
     host.innerHTML =
       '<div class="evf-box">' +
@@ -148,6 +170,12 @@
       host.classList.toggle('show-ko', on); koBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
   }
+  function dateHtml(ms) {
+    if (!ms) return '';
+    var o = pubParts(ms);
+    return '<span class="evf-d" title="Published ' + o.year + '-' + o.month + '-' + o.day + ' ' + o.hour + ':' + o.minute + ' WIB · ' + ago(ms) + ' ago">' +
+      '<b>PUBLISHED</b><span><span class="y">' + o.year + '-</span>' + o.month + '-' + o.day + '<span class="t"> ' + o.hour + ':' + o.minute + '</span><span class="tz"> WIB</span></span></span>';
+  }
   Flip.prototype.pages = function () { return Math.max(1, Math.ceil(this.items.length / PER_PAGE)); };
   Flip.prototype.pageHtml = function (p) {
     var html = '';
@@ -157,7 +185,7 @@
       html += '<div class="evf-item">' +
         '<span class="evf-dot' + (hot ? ' hot' : '') + '" aria-hidden="true"></span>' +
         '<a class="evf-a" href="' + esc(it.url) + '" target="_blank" rel="noopener noreferrer" lang="id" title="' + esc(it.title) + '">' + esc(it.title) + '</a>' +
-        '<span class="evf-m">' + esc(it.outlet) + (it.pub ? ' · ' + ago(it.pub) : '') + '</span>' +
+        '<span class="evf-m"><span class="evf-o">' + esc(it.outlet) + '</span>' + dateHtml(it.pub) + '</span>' +
         '<span class="evf-tip" lang="ko" role="tooltip">' + esc(ko) + '</span>' +
         '<span class="evf-ko" lang="ko">' + esc(it.ko || '') + '</span>' +
       '</div>';
