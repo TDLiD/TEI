@@ -756,7 +756,12 @@
             if (clockEl) clockEl.textContent = `WIB ${h}:${m}:${s}`;
         }
         updateClock();
-        setInterval(updateClock, 1000);
+        // TEI perf: 탭을 다시 열 때마다 타이머가 쌓이지 않게 하나만 유지, 탭을 떠나면 중지
+        if (window.__admDashClock) clearInterval(window.__admDashClock);
+        window.__admDashClock = setInterval(function () {
+            if (!clockEl || !document.body.contains(clockEl)) { clearInterval(window.__admDashClock); window.__admDashClock = null; return; }
+            updateClock();
+        }, 1000);
     }
 
     /* ── Attendance ── */

@@ -1,3 +1,4 @@
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <!-- =====================================================
      KOSPI AI ANALYZER PAGE (kospi_ai.html) [v7.0 - Resilient Data + Global Semiconductor Factor]
      - 5초마다 실시간 시세 Polling (API 부담 최소화)
@@ -439,7 +440,11 @@
     ---------------------------------------------------- */
     function startRealtimePolling() {
         stopRealtimePolling();
-        pollingTimer = setInterval(pollRealtimeData, POLLING_INTERVAL);
+        // TEI perf: 탭을 떠나면 5초 폴링 자동 중지
+        pollingTimer = setInterval(function () {
+            if (!document.getElementById('kospiStockChart')) { stopRealtimePolling(); return; }
+            pollRealtimeData();
+        }, POLLING_INTERVAL);
     }
 
     function stopRealtimePolling() {

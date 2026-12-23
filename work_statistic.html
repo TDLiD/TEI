@@ -1,5 +1,4 @@
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-<script src="https://cdn.tailwindcss.com"></script>
 
 <style>
     @import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.8/dist/web/static/pretendard.css');
@@ -1174,6 +1173,8 @@ waitForDB(() => {
         if (window.db) {
             db.ref('reports').off('value');
             db.ref('reports').on('value', snap => {
+                // TEI perf: 탭을 떠난 뒤에는 리스너 해제 (전체 reports 재다운로드 방지)
+                if (!document.getElementById('drillModal')) { db.ref('reports').off('value'); return; }
                 dashboardData = snap.val() || {};
 
                 const staffs = new Set();

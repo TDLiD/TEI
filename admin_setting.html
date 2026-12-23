@@ -820,9 +820,12 @@ function loadSystemConfig() {
 
 // --- loadStaffList 함수: Admin 포함 버전 ---
 function loadStaffList() {
-    db.ref('users').on('value', snap => {
+    // TEI perf: 탭을 다시 열 때 리스너가 쌓이지 않게 이전 것을 해제, 탭을 떠나면 스스로 해제
+    if (window.__admStaffListCb) db.ref('users').off('value', window.__admStaffListCb);
+    window.__admStaffListCb = db.ref('users').on('value', snap => {
         const users = snap.val() || {};
         const tbody = document.getElementById('staff_list_body');
+        if (!tbody) { db.ref('users').off('value', window.__admStaffListCb); window.__admStaffListCb = null; return; }
         tbody.innerHTML = '';
         
         // 정렬: Admin을 가장 위로, 나머지는 이름순
@@ -1184,8 +1187,10 @@ window.saveBackupConfig = async function() {
     }
 
     console.log("Firebase-Linked Backup Scheduler Initialized.");
-    autoBackupRoutine(); 
-    setInterval(autoBackupRoutine, 5000); // 5초마다 체크
+    autoBackupRoutine();
+    // TEI perf: 설정 탭을 여러 번 열어도 백업 체크 타이머는 하나만
+    if (window.__admBackupTimer) clearInterval(window.__admBackupTimer);
+    window.__admBackupTimer = setInterval(autoBackupRoutine, 5000); // 5초마다 체크
 })();
 
 /* 스크립트 최하단 혹은 Firebase 초기화 이후에 배치하세요 */

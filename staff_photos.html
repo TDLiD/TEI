@@ -871,6 +871,7 @@
         };
 
         const dayLabels = ['일', '월', '화', '수', '목', '금', '토'];
+        function teiThumb(p){return 'images/TEI/thumbs/'+p+'.webp';}function teiLarge(p){return 'images/TEI/large/'+p+'.webp';}
 
         function escapeHtml(value) {
             return String(value ?? '').replace(/[&<>"']/g, (char) => ({
@@ -964,7 +965,8 @@ window.openModal = function (index) {
             modalPdf.src = '';
         }
         if (modalImg) {
-            modalImg.src = fileUrl;
+            modalImg.onerror = function () { if (modalImg.src.indexOf(fileUrl) < 0) modalImg.src = fileUrl; };
+            modalImg.src = teiLarge(photo.filename);
             modalImg.alt = photo.title || '';
             modalImg.style.display = 'block';
         }
@@ -1024,7 +1026,7 @@ function renderGallery() {
         // PDF일 경우 썸네일 대신 아이콘/텍스트 안내 렌더링
         const mediaHtml = isPdf 
             ? `<div class="photo-image" style="display:flex; align-items:center; justify-content:center; background:#090d24; color:var(--neon-cyan); font-weight:bold; font-size:1.2rem;">📄 PDF DOCUMENT</div>`
-            : `<img class="photo-image" src="images/TEI/${safeFilename}" alt="${safeTitle}" loading="lazy" decoding="async" />`;
+            : `<img class="photo-image" src="${teiThumb(safeFilename)}" data-orig="images/TEI/${safeFilename}" onerror="if(this.dataset.orig&&this.src.indexOf(this.dataset.orig)<0){this.src=this.dataset.orig;}" alt="${safeTitle}" loading="lazy" decoding="async" />`;
 
         return `
             <div class="photo-card day-${photo.dayIndex}" onclick="openModal(${idx})">

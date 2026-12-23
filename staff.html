@@ -4,17 +4,15 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Dashboard - DAILY SYSTEM</title>
+    <link rel="preconnect" href="https://tdlid-dailyreport-default-rtdb.firebaseio.com" crossorigin>
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+    <script>/* TEI perf: 스크립트를 한 번만, 필요할 때 로드 */(function(){var m={};window.__teiLoad=function(u){var a=new URL(u,location.href).href;if(m[a])return m[a];var ex=[].slice.call(document.scripts).filter(function(s){return s.src===a&&!s.dataset.teiLoading&&!(s.closest&&s.closest('#contentFrame,#adminContent'));})[0];if(ex){m[a]=Promise.resolve();return m[a];}m[a]=new Promise(function(res){var s=document.createElement('script');s.src=a;s.async=false;s.dataset.teiLoading='1';s.onload=function(){res();};s.onerror=function(){delete m[a];res();};document.head.appendChild(s);});return m[a];};window.__teiIdle=function(fn){(window.requestIdleCallback||function(f){return setTimeout(f,1200);})(fn,{timeout:4000});};})();</script>
     <script src="https://www.gstatic.com/firebasejs/9.10.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.10.0/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.10.0/firebase-database-compat.js"></script>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/lunar-javascript/lunar.js"></script>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
     <link rel="stylesheet" type="text/css" href="https://npmcdn.com/flatpickr/dist/themes/dark.css">
-    <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.8/dist/web/static/pretendard.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard-dynamic-subset.min.css" />
 
     <style>
         /* =====================================================
@@ -1136,6 +1134,7 @@
     <!-- TEI Workspace Layer v1.0.1 (2026-12-03) -->
     <link rel="stylesheet" href="tei-workspace.css?v=1.0.1">
     <script src="tei-workspace.js?v=1.0.1" defer></script>
+    <link rel="stylesheet" href="dist/tw.css?v=20261223">
 </head>
 
 <body class="flex flex-col lg:flex-row min-h-screen">
@@ -1592,6 +1591,7 @@ if (loggedInUser) {
 async function checkTodayBirthdays() {
     const today = new Date();
     const tMonthDay = `${String(today.getMonth()+1).padStart(2,'0')}-${String(today.getDate()).padStart(2,'0')}`;
+    if (typeof Lunar === 'undefined') await window.__teiLoad('https://cdn.jsdelivr.net/npm/lunar-javascript/lunar.js');
     const lunar = Lunar.fromDate(today);
     const lMonthDay = `${String(lunar.getMonth()).padStart(2,'0')}-${String(lunar.getDay()).padStart(2,'0')}`;
 
@@ -1733,8 +1733,7 @@ window.loadHTML = async function(u) {
         const f = document.getElementById('contentFrame');
         if (!f) return;
         f.innerHTML = `<div class="flex items-center justify-center h-64"><div class="w-10 h-10 border-4 rounded-full animate-spin day-spin"></div></div>`;
-        const r = await fetch(u);
-        const h = await r.text();
+        const h = await window.__teiFrag(u);
         f.innerHTML = h;
         setTimeout(() => {
             const fc = document.getElementById('footerContainer');
@@ -1742,7 +1741,7 @@ window.loadHTML = async function(u) {
                 fetch('staff_footer.html').then(fr => { if (fr.ok) return fr.text(); })
                 .then(footerHtml => { if (footerHtml && fc) fc.innerHTML = footerHtml; });
             }
-            try { executeScripts(f); } catch (scriptError) { console.error("Script execution error:", scriptError); }
+            executeScripts(f).catch(scriptError => console.error("Script execution error:", scriptError));
         }, 50);
     } catch(e) {
         console.error("Page load failed:", e);
@@ -1751,15 +1750,36 @@ window.loadHTML = async function(u) {
     }
 };
 
-function executeScripts(con) {
+/* TEI perf: 탭 HTML 메모리 캐시 (같은 세션에서 다시 열 때 네트워크 생략) + 유휴 시간 미리 받기 */
+window.__teiFragCache = window.__teiFragCache || {};
+window.__teiFrag = function (u) {
+    const c = window.__teiFragCache;
+    if (!c[u]) c[u] = fetch(u).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
+                             .catch(e => { delete c[u]; throw e; });
+    return c[u];
+};
+window.__teiIdle(function () {
+    // 첫 화면이 뜬 뒤 다른 탭 HTML 과 무거운 라이브러리를 조용히 미리 받아 둔다 (실행은 하지 않음)
+    setTimeout(function () {
+        try { Object.values(tabMapping).forEach(u => { window.__teiFrag(u).catch(() => {}); }); } catch (e) {}
+        ['https://cdn.jsdelivr.net/npm/chart.js', 'https://cdn.jsdelivr.net/npm/flatpickr',
+         'https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js'].forEach(function (u) {
+            const l = document.createElement('link'); l.rel = 'prefetch'; l.as = 'script'; l.href = u; document.head.appendChild(l);
+        });
+    }, 2500);
+});
+
+/* 외부 스크립트는 한 번만 로드하고, 로드가 끝난 뒤에 다음 인라인 스크립트를 실행 (순서 보장) */
+async function executeScripts(con) {
     if (!con) return;
-    con.querySelectorAll('script').forEach(os => {
+    const list = Array.from(con.querySelectorAll('script'));
+    for (const os of list) {
+        if (os.src) { await window.__teiLoad(os.src); continue; }
         const ns = document.createElement('script');
         Array.from(os.attributes).forEach(at => ns.setAttribute(at.name, at.value));
-        if (os.src) { ns.src = os.src; ns.async = false; }
-        else { ns.textContent = os.textContent; }
+        ns.textContent = os.textContent;
         document.head.appendChild(ns).parentNode.removeChild(ns);
-    });
+    }
 }
 
 /* ── Weather ── */
