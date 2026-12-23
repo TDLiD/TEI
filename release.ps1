@@ -1,35 +1,49 @@
-# TEI release script: bump version.json -> commit -> pull --rebase -> tag -> push
-# Usage:  powershell -ExecutionPolicy Bypass -File .\release.ps1 -m "change summary" [-Bump patch|minor|major]
-param(
-  [Alias('m')][string]$Message = "update",
-  [ValidateSet('patch','minor','major')][string]$Bump = 'patch'
-)
+# TEI release: commit -> pull --rebase -> version.json(vYYYY.MM.DD.N + build sha) -> tag -> push
+# Usage: powershell -ExecutionPolicy Bypass -File .\release.ps1 -m "change summary"
+param([Alias('m')][string]$Message = "update")
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
-
 $vf = Join-Path $PSScriptRoot 'version.json'
-$cur = (Get-Content $vf -Raw | ConvertFrom-Json).version
-$p = $cur.Split('.') | ForEach-Object { [int]$_ }
-switch ($Bump) {
-  'major' { $p[0]++; $p[1] = 0; $p[2] = 0 }
-  'minor' { $p[1]++; $p[2] = 0 }
-  default { $p[2]++ }
-}
-$new = "$($p[0]).$($p[1]).$($p[2])"
 $tz = [TimeZoneInfo]::FindSystemTimeZoneById('SE Asia Standard Time')   # WIB (UTC+7)
-$build = [TimeZoneInfo]::ConvertTimeFromUtc([DateTime]::UtcNow, $tz).ToString('yyyy-MM-dd HH:mm')
-$note = $Message.Replace('\', '\\').Replace('"', '\"')
-$json = "{`n  `"version`": `"$new`",`n  `"build`": `"$build`",`n  `"note`": `"$note`"`n}`n"
-[IO.File]::WriteAllText($vf, $json, (New-Object Text.UTF8Encoding $false))
-Write-Host "version $cur -> $new ($build WIB)" -ForegroundColor Cyan
 
+function Git-Ok($what) { if ($LASTEXITCODE -ne 0) { throw "$what failed" } }
+
+# 1) commit working changes
 git add -A
-git commit -m "v${new}: $Message"
-if ($LASTEXITCODE -ne 0) { throw "commit failed" }
-git pull --rebase --autostash origin main
-if ($LASTEXITCODE -ne 0) { throw "pull --rebase failed: resolve conflicts, then run 'git rebase --continue' and 'git push'" }
-git tag -a "v$new" -m "v${new}: $Message"
-git push origin main
-if ($LASTEXITCODE -ne 0) { throw "push failed" }
-git push origin "v$new"
-Write-Host "Released v$new" -ForegroundColor Green
+git diff --cached --quiet
+if ($LASTEXITCODE -ne 0) { git commit -m "$Message"; Git-Ok "commit" }
+
+for ($try = 1; $try -le 3; $try++) {
+  # 2) sync with remote (GitHub Actions bot commits data/evnews.json)
+  git pull --rebase --autostash origin main
+  Git-Ok "pull --rebase (resolve conflicts, 'git rebase --continue', then run this script again)"
+
+  # 3) version = vYYYY.MM.DD.N , build = code commit sha
+  $now   = [TimeZoneInfo]::ConvertTimeFromUtc([DateTime]::UtcNow, $tz)
+  $day   = $now.ToString('yyyy.MM.dd')
+  $prev  = (Get-Content $vf -Raw | ConvertFrom-Json).version
+  $n = 1
+  if ($prev -like "$day.*") { $n = [int]($prev.Split('.')[3]) + 1 }
+  $ver   = "$day.$n"
+  $sha   = (git rev-parse --short=7 HEAD).Trim()
+  $date  = $now.ToString('yyyy-MM-dd HH:mm')
+  $note  = $Message.Replace('\', '\\').Replace('"', '\"')
+  $json  = "{`n  `"version`": `"$ver`",`n  `"build`": `"$sha`",`n  `"date`": `"$date`",`n  `"note`": `"$note`"`n}`n"
+  [IO.File]::WriteAllText($vf, $json, (New-Object Text.UTF8Encoding $false))
+
+  git add version.json
+  git commit -m "release v$ver (build $sha): $Message"; Git-Ok "release commit"
+  git tag -a "v$ver" -m "v$ver build $sha : $Message"; Git-Ok "tag"
+
+  # 4) push (if remote moved meanwhile, undo release commit and retry so the sha stays valid)
+  git push origin main
+  if ($LASTEXITCODE -eq 0) {
+    git push origin "v$ver"
+    Write-Host "Released v$ver  build $sha  ($date WIB)" -ForegroundColor Green
+    exit 0
+  }
+  Write-Host "push rejected - retrying ($try/3)" -ForegroundColor Yellow
+  git tag -d "v$ver" | Out-Null
+  git reset --hard HEAD~1 | Out-Null
+}
+throw "push failed 3 times"
