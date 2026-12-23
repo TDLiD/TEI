@@ -16,12 +16,18 @@ from xml.etree import ElementTree as ET
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'data', 'evnews.json')
 MAX_ITEMS = 20
+TOP_ITEMS = 10
+# 플립 배너 우선순위: E-스쿠터 > 전기오토바이 보조금 > 보조금 > 정책 > 전기오토바이 > 기타 > 충전
+PRIO = {'scoot': 100, 'subs_moto': 90, 'subs': 70, 'gov': 60, 'moto': 40, 'ev': 20, 'chg': 10}
 UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131 Safari/537.36'
 
 GN_QUERIES = [
     '"motor listrik" OR "sepeda motor listrik" OR "skuter listrik" OR "sepeda listrik"',
     '"subsidi motor listrik" OR "insentif kendaraan listrik" OR "subsidi kendaraan listrik" OR '
     '"kebijakan kendaraan listrik" OR "konversi motor listrik" OR "SPKLU" OR "SPBKLU"',
+    # 플립 배너 우선순위용: E-스쿠터 / 전기오토바이 보조금·정책
+    '"skuter listrik" OR "sepeda listrik" OR "bantuan motor listrik" OR "insentif motor listrik" OR '
+    '"subsidi sepeda motor listrik" OR "kebijakan motor listrik"',
 ]
 GDELT_Q = ('("motor listrik" OR "skuter listrik" OR "sepeda listrik" OR "kendaraan listrik" OR '
            '"subsidi motor listrik" OR "insentif kendaraan listrik") sourcecountry:ID sourcelang:indonesian')
@@ -94,6 +100,23 @@ def fetch_gdelt():
     return out
 
 
+def clean_title(t):
+    return re.sub(r'\s+Halaman\s+\d+\s*$', '', (t or '').strip(), flags=re.I)
+
+
+def prio(it):
+    tg = set(it['tags'])
+    if 'scoot' in tg: base = PRIO['scoot']
+    elif 'subs' in tg and 'moto' in tg: base = PRIO['subs_moto']
+    elif 'subs' in tg: base = PRIO['subs']
+    elif 'gov' in tg: base = PRIO['gov']
+    elif 'moto' in tg: base = PRIO['moto']
+    elif 'chg' in tg: base = PRIO['chg']
+    else: base = PRIO['ev']
+    age = (time.time() * 1000 - (it['pub'] or 0)) / 86400000
+    return base + (15 if age < 3 else 8 if age < 7 else 0)
+
+
 def norm(t):
     return re.sub(r'[^a-z0-9]+', ' ', (t or '').lower()).strip()[:70]
 
@@ -118,7 +141,8 @@ def main():
     prev = {}
     if os.path.exists(OUT):
         try:
-            for it in json.load(open(OUT, encoding='utf-8')).get('items', []):
+            _old = json.load(open(OUT, encoding='utf-8'))
+            for it in _old.get('items', []) + _old.get('top', []):
                 if it.get('ko'):
                     prev[it['id']] = it['ko']
         except Exception:
@@ -130,6 +154,7 @@ def main():
 
     seen, items = set(), []
     for it in gn + gd:
+        it['title'] = clean_title(it['title'])
         if not it['title'] or not it['url'] or not EV_RE.search(it['title']):
             continue
         k = norm(it['title'])
@@ -140,6 +165,8 @@ def main():
         it['tags'] = tags_of(it['title'])
         items.append(it)
     items.sort(key=lambda x: x['pub'] or 0, reverse=True)
+    pool = [x for x in items if (time.time() * 1000 - (x['pub'] or 0)) < 30 * 86400000]
+    top = sorted(pool, key=lambda x: (prio(x), x['pub'] or 0), reverse=True)[:TOP_ITEMS]
     items = items[:MAX_ITEMS]
 
     if not items:
@@ -147,7 +174,10 @@ def main():
         return 1
 
     print('[2/3] 한국어 번역…')
-    for it in items:
+    todo = items + [t for t in top if t not in items]
+    for it in todo:
+        if it.get('ko'):
+            continue
         if it['id'] in prev:
             it['ko'], it['engine'] = prev[it['id']], 'Google 번역'
             continue
@@ -163,10 +193,11 @@ def main():
         'generated': int(time.time() * 1000),
         'sources': [s for s, n in (('Google News ID', len(gn)), ('GDELT', len(gd))) if n],
         'items': items,
+        'top': top,
     }
     with open(OUT, 'w', encoding='utf-8') as f:
         json.dump(data, f, ensure_ascii=False, indent=1)
-    print('완료: %d건 (번역 %d건)' % (len(items), sum(1 for x in items if x.get('ko'))))
+    print('완료: %d건 (번역 %d건), 주요 뉴스 %d건' % (len(items), sum(1 for x in items if x.get('ko')), len(top)))
     return 0
 
 
